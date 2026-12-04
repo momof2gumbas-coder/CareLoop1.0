@@ -3,13 +3,111 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Health Check | SMART Patient App</title>
+  <meta name="theme-color" content="#f2f8f9">
+  <title>CareLoop | Health Check</title>
+  <style>
+    :root {
+      --ink: #173d4c;
+      --muted: #57737c;
+      --ocean: #116f8a;
+      --green: #11806c;
+      --lime: #78b934;
+      --line: #d7e7e9;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+      display: grid;
+      place-items: center;
+      background: #f2f8f9;
+      color: var(--ink);
+      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+
+    main {
+      width: min(100%, 520px);
+      padding: 30px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: #fff;
+      box-shadow: 0 16px 42px #173d4c12;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .logo {
+      width: 46px;
+      height: 46px;
+      display: grid;
+      place-items: center;
+      border-radius: 15px;
+      background: var(--lime);
+      color: #fff;
+      font: 700 31px/1 Arial, sans-serif;
+    }
+
+    .brand-name {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .brand-caption {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    h1 {
+      margin: 0 0 7px;
+      font-size: 23px;
+    }
+
+    p {
+      color: var(--muted);
+    }
+
+    a {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--ocean);
+      color: #fff;
+      text-decoration: none;
+      font-weight: 650;
+    }
+
+    a:focus-visible {
+      outline: 3px solid #88cb4b;
+      outline-offset: 2px;
+    }
+  </style>
 </head>
 <body>
   <main>
-    <h1>Health Check</h1>
-    <p>OK. Static hosting is working and I am awesome.</p>
-    <p><a href="./">Back to the app</a></p>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">∞</div>
+      <div>
+        <span class="brand-name">CareLoop</span>
+        <span class="brand-caption">Glucose · Medication · Symptoms</span>
+      </div>
+    </div>
+
+    <h1>CareLoop is Available</h1>
+    <p>This page confirms that GitHub Pages is serving your CareLoop site.</p>
+    <a href="./launch.html">Continue to patient sign-in</a>
   </main>
 </body>
 </html>
