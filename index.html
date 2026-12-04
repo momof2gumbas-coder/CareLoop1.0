@@ -3,588 +3,110 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f2f8f9">
   <title>CareLoop | My Health Record</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
-
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    :root {
-      --ink: #173d4c;
-      --muted: #57737c;
-      --ocean: #116f8a;
-      --green: #11806c;
-      --lime: #78b934;
-      --pale: #e6f4ef;
-      --line: #d7e7e9;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      background: #f2f8f9;
-      color: var(--ink);
-      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-    }
-
-    button, input, select, textarea {
-      font: inherit;
-    }
-
-    button, a {
-      cursor: pointer;
-    }
-
-    button:focus-visible, a:focus-visible,
-    input:focus-visible, select:focus-visible,
-    textarea:focus-visible {
-      outline: 3px solid #88cb4b;
-      outline-offset: 2px;
-    }
-
-    main {
-      max-width: 1080px;
-      margin: auto;
-      padding: 28px 22px 42px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-      margin-bottom: 24px;
-    }
-
-    .logo {
-      width: 44px;
-      height: 44px;
-      display: grid;
-      place-items: center;
-      border-radius: 15px;
-      background: var(--lime);
-      color: white;
-      font: 700 29px/1 Arial, sans-serif;
-    }
-
-    .brand-name {
-      font-size: 19px;
-      font-weight: 700;
-      letter-spacing: -0.03em;
-    }
-
-    .brand-caption {
-      display: block;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 27px;
-      letter-spacing: -0.035em;
-    }
-
-    h2 {
-      margin: 0;
-      font-size: 15px;
-    }
-
-    .sub {
-      margin: 5px 0 18px;
-      color: var(--muted);
-    }
-
-    .small {
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .notice {
-      margin: 13px 0;
-      padding: 12px 15px;
-      border: 1px solid #cfe8dc;
-      border-radius: 12px;
-      background: #e8f5ef;
-      color: #205e51;
-      font-size: 13px;
-    }
-
-    .error {
-      border-color: #efcfcc;
-      background: #fff0ef;
-      color: #842c2c;
-    }
-
-    .identity {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      margin: 14px 0 8px;
-      padding: 15px 18px;
-      border: 1px solid #c7e3e8;
-      border-radius: 15px;
-      background: #e8f4f7;
-    }
-
-    .identity-mark {
-      width: 46px;
-      height: 46px;
-      flex: none;
-      display: grid;
-      place-items: center;
-      border-radius: 50%;
-      background: var(--green);
-      color: white;
-      font-size: 20px;
-      font-weight: 700;
-    }
-
-    .identity h2 {
-      margin: 1px 0 3px;
-      font-size: 21px;
-    }
-
-    .identity-details {
-      margin: 0;
-      color: #506b61;
-      font-size: 12px;
-    }
-
-    .identity-instruction {
-      margin: 0 0 18px;
-      color: var(--muted);
-      font-size: 12px;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: 1.4fr 1fr;
-      gap: 15px;
-    }
-
-    .card {
-      min-width: 0;
-      padding: 20px;
-      border: 1px solid var(--line);
-      border-radius: 17px;
-      background: white;
-      box-shadow: 0 10px 28px #173d4c0b;
-    }
-
-    .glucose-card {
-      grid-column: span 2;
-    }
-
-    .card-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .status {
-      padding: 5px 10px;
-      border-radius: 20px;
-      background: var(--pale);
-      color: #276d60;
-      font-size: 11px;
-      font-weight: 650;
-    }
-
-    .reading-line {
-      display: flex;
-      align-items: baseline;
-      gap: 11px;
-      margin: 17px 0 3px;
-    }
-
-    .reading {
-      font-size: 53px;
-      line-height: 1;
-      font-weight: 700;
-      letter-spacing: -0.06em;
-    }
-
-    .trend {
-      padding: 4px 9px;
-      border-radius: 18px;
-      background: #edf6f2;
-      color: var(--green);
-      font-size: 12px;
-    }
-
-    .chart {
-      display: block;
-      width: 100%;
-      height: 100px;
-      margin-top: 12px;
-    }
-
-    .chart-line {
-      fill: none;
-      stroke: #168c80;
-      stroke-width: 3;
-      stroke-linecap: round;
-      stroke-linejoin: round;
-    }
-
-    .chart-fill {
-      fill: #dcf2eb;
-    }
-
-    .chart-point {
-      fill: white;
-      stroke: #168c80;
-      stroke-width: 2.5;
-    }
-
-    .primary, .secondary {
-      padding: 9px 12px;
-      border-radius: 10px;
-      font-size: 12px;
-      font-weight: 650;
-    }
-
-    .primary {
-      border: 1px solid var(--ocean);
-      background: var(--ocean);
-      color: white;
-    }
-
-    .primary:hover {
-      background: #0d5c73;
-    }
-
-    .secondary {
-      border: 1px solid var(--line);
-      background: white;
-      color: var(--ink);
-    }
-
-    .secondary:hover {
-      background: #f0f8f8;
-    }
-
-    .glucose-form {
-      display: flex;
-      align-items: flex-end;
-      gap: 8px;
-      margin-top: 12px;
-    }
-
-    .glucose-form label, .symptom-form label {
-      display: block;
-      margin-bottom: 4px;
-      font-size: 11px;
-      font-weight: 650;
-    }
-
-    .glucose-form input, .glucose-form select,
-    .symptom-form input, .symptom-form select,
-    .symptom-form textarea {
-      width: 100%;
-      padding: 9px;
-      border: 1px solid var(--line);
-      border-radius: 9px;
-      background: white;
-      color: var(--ink);
-    }
-
-    .glucose-form > div {
-      max-width: 180px;
-      flex: 1;
-    }
-
-    .log-list, .symptom-list {
-      margin: 10px 0 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .log-list li {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 11px 0;
-      border-top: 1px solid var(--line);
-      font-size: 13px;
-    }
-
-    .detail {
-      display: block;
-      color: var(--muted);
-      font-size: 11px;
-    }
-
-    .empty {
-      padding: 12px 0;
-      color: var(--muted);
-      font-size: 13px;
-    }
-
-    .symptom-form {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 9px;
-      margin-top: 12px;
-    }
-
-    .symptom-form .wide {
-      grid-column: 1 / -1;
-    }
-
-    .symptom-form textarea {
-      min-height: 58px;
-      resize: vertical;
-    }
-
-    .symptom-list li {
-      padding: 10px 0;
-      border-top: 1px solid var(--line);
-      font-size: 12px;
-    }
-
-    .details {
-      margin-top: 16px;
-      padding: 15px 18px;
-      border: 1px solid var(--line);
-      border-radius: 15px;
-      background: white;
-    }
-
-    .details summary {
-      cursor: pointer;
-      font-weight: 700;
-    }
-
-    .details li {
-      padding: 2px;
-      font-size: 12px;
-    }
-
-    .bottom {
-      margin-top: 20px;
-      color: var(--muted);
-      text-align: center;
-      font-size: 11px;
-    }
-
-    .signed-out {
-      max-width: 520px;
-      margin: 10vh auto;
-      padding: 28px;
-      border: 1px solid var(--line);
-      border-radius: 18px;
-      background: white;
-      box-shadow: 0 14px 35px #173d4c0b;
-    }
-
-    @media (max-width: 700px) {
-      main {
-        padding: 18px 13px 30px;
-      }
-
-      .grid {
-        grid-template-columns: 1fr;
-      }
-
-      .glucose-card {
-        grid-column: auto;
-      }
-
-      .card {
-        padding: 16px;
-      }
-
-      .reading {
-        font-size: 47px;
-      }
-    }
+    :root{--ink:#173d4c;--muted:#57737c;--green:#11806c;--ocean:#116f8a;--lime:#78b934;--pale:#e6f4ef;--line:#d7e7e9;--red:#ae4343;--gold:#916316}
+    *{box-sizing:border-box}body{margin:0;background:#f2f8f9;color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    button,input,select,textarea{font:inherit}button,a{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #88cb4b;outline-offset:2px}
+    main{max-width:1080px;margin:auto;padding:28px 22px 42px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:23px}.brand{display:flex;align-items:center;gap:11px}.logo{width:42px;height:42px;border-radius:14px;background:var(--lime);color:white;display:grid;place-items:center;font-size:27px;font-weight:700;line-height:1}.brand strong{font-size:18px}.brand small{display:block;color:var(--muted);font-size:12px}.who{font-size:13px;color:var(--muted)}
+    h1{font-size:26px;letter-spacing:-.035em;margin:0}.sub{color:var(--muted);margin:5px 0 18px}.notice{padding:12px 15px;border-radius:12px;margin:13px 0;font-size:13px;background:#fff8e9;color:#765616;border:1px solid #f0e3c4}.error{background:#fff0ef;color:#842c2c;border-color:#efcfcc}.success{background:#e8f5ef;color:#205e51;border-color:#cfe8dc}.grid{display:grid;grid-template-columns:1.4fr 1fr;gap:15px}.card{background:white;border:1px solid var(--line);border-radius:17px;padding:20px;box-shadow:0 10px 28px #173d4c0b}.card h2{font-size:15px;margin:0}.small{font-size:12px;color:var(--muted)}.glucose-card{grid-column:span 2}.cardhead{display:flex;justify-content:space-between;align-items:center}.status{border-radius:20px;background:var(--pale);padding:5px 10px;color:#276d60;font-size:11px;font-weight:650}.readingline{display:flex;align-items:baseline;gap:11px;margin:17px 0 3px}.reading{font-size:53px;line-height:1;font-weight:700;letter-spacing:-.06em}.unit{color:var(--muted)}.trend{font-size:12px;color:var(--gold);background:#fff5e4;padding:4px 9px;border-radius:18px}.chart{display:block;width:100%;height:100px;margin-top:12px}.axis{font-size:10px;fill:#83928c}.chart-line{fill:none;stroke:#168c80;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.chart-fill{fill:#dcf2eb}.chart-point{fill:white;stroke:#168c80;stroke-width:2.5}.actions{display:flex;gap:8px;margin-top:11px}.primary,.secondary{border-radius:10px;padding:9px 12px;font-weight:650;font-size:12px}.primary{border:1px solid var(--ocean);background:var(--ocean);color:white}.secondary{border:1px solid var(--line);background:white;color:var(--ink)}.primary:hover{background:#0d5c73}.secondary:hover{background:#f0f8f8}.log-list{list-style:none;margin:10px 0 0;padding:0}.log-list li{border-top:1px solid var(--line);padding:11px 0;display:flex;justify-content:space-between;gap:12px;align-items:center;font-size:13px}.log-list li:first-child{border-top:0}.log-list .detail{display:block;color:var(--muted);font-size:11px}.empty{color:var(--muted);font-size:13px;padding:12px 0}.taken{color:#327258;font-size:11px;font-weight:700}.symptom-form{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}.symptom-form label{font-size:11px;font-weight:650;display:block;margin-bottom:4px}.symptom-form input,.symptom-form select,.symptom-form textarea,.glucose-form input{width:100%;border:1px solid var(--line);border-radius:9px;background:white;padding:9px;color:var(--ink)}.symptom-form .wide{grid-column:1/-1}.symptom-form textarea{min-height:58px;resize:vertical}.symptom-list{list-style:none;padding:0;margin:8px 0 0}.symptom-list li{padding:10px 0;border-top:1px solid var(--line);font-size:12px}.symptom-list li:first-child{border-top:0}.glucose-form{display:flex;gap:8px;align-items:flex-end;margin-top:12px}.glucose-form label{font-size:11px;font-weight:650;display:block;margin-bottom:4px}.glucose-form>div{max-width:180px;flex:1}.patient{margin:0 0 16px;color:var(--muted);font-size:13px}.details{margin-top:16px;background:white;border:1px solid var(--line);border-radius:15px;padding:15px 18px}.details summary{font-weight:700;cursor:pointer}.details h3{font-size:13px;margin:17px 0 5px}.details ul{padding-left:19px;margin:5px 0}.details li{font-size:12px;padding:2px}.bottom{color:#788780;text-align:center;font-size:11px;margin-top:20px}.signed-out{max-width:520px;margin:10vh auto;background:white;border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 14px 35px #173d4c0b}.signed-out a{display:inline-block;margin-top:8px;text-decoration:none}
+    .identity{display:flex;align-items:center;gap:14px;background:#e8f4f7;border:1px solid #c7e3e8;border-radius:15px;padding:15px 18px;margin:14px 0 8px}.identity-mark{width:45px;height:45px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--green);color:white;font-size:20px;font-weight:700}.identity h2{font-size:21px;line-height:1.25;margin:1px 0 3px}.identity-details{margin:0;color:#506b61;font-size:12px}.identity-instruction{margin:0 0 18px;color:#536b62;font-size:12px}.share-link{width:100%;min-height:64px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#f8fbfb;color:var(--ink);font:12px/1.4 monospace;overflow-wrap:anywhere}#qr{display:none;margin:12px 0}#qr img,#qr canvas{max-width:100%;height:auto}
+    @media(max-width:700px){main{padding:18px 13px 30px}.grid{grid-template-columns:1fr}.glucose-card{grid-column:auto}.reading{font-size:47px}.who{display:none}.card{padding:16px}.top{margin-bottom:20px}}
   </style>
 </head>
-
 <body>
   <main>
     <section id="signed-out" class="signed-out" hidden>
-      <div class="brand">
-        <div class="logo" aria-hidden="true">∞</div>
-        <div>
-          <span class="brand-name">CareLoop</span>
-          <span class="brand-caption">Glucose · medication · symptoms</span>
-        </div>
-      </div>
-
-      <h1>Your health, in one place</h1>
-      <p class="sub">
-        Sign in to load your sample patient record. You can view glucose and
-        medication information, then keep local symptom and dose notes.
-      </p>
+      <div class="brand"><div class="logo" aria-hidden="true">∞</div><div><strong>CareLoop</strong><small>First version · SMART sandbox</small></div></div>
+      <h1 style="margin-top:18px">Your health, in one place</h1>
+      <p class="sub">Sign in to load your sandbox patient record. You can then view glucose readings and medications, and keep local symptom and dose notes.</p>
       <a class="primary" href="./launch.html">Sign in to the SMART sandbox</a>
     </section>
 
     <section id="app" hidden>
-      <header class="brand">
-        <div class="logo" aria-hidden="true">∞</div>
-        <div>
-          <span class="brand-name">CareLoop</span>
-          <span class="brand-caption">Glucose · medication · symptoms</span>
-        </div>
+      <header class="top">
+        <div class="brand"><div class="logo" aria-hidden="true">∞</div><div><strong>CareLoop</strong><small>Glucose · medication · symptoms</small></div></div>
       </header>
-
       <h1>My Health Record</h1>
-      <p class="sub">Your glucose, medication, and symptom information.</p>
+      <p class="sub" id="welcome-note">Monitor your glucose, manage medications, and track symptoms to stay informed and support your diabetes care with confidence..</p>
       <div id="message" class="notice" hidden role="status"></div>
-
       <section class="identity" aria-labelledby="patient-name">
         <div class="identity-mark" aria-hidden="true">✓</div>
-        <div>
-          <div class="small">Confirm you are viewing the right record</div>
-          <h2 id="patient-name">Patient</h2>
-          <p class="identity-details" id="patient-details"></p>
-        </div>
+        <div><div class="small">Confirm you are viewing the right record</div><h2 id="patient-name">Patient</h2><p class="identity-details" id="patient-details"></p></div>
       </section>
-
-      <p class="identity-instruction">
-        Review your personal information below to make sure it is accurate.
-        This first version is read-only and cannot edit the medical record.
-        Contact your health care provider to request changes and keep your care
-        team informed of updates.
-      </p>
+      <p class="identity-instruction">Review your personal information below to make sure it is accurate. This first version is read-only and cannot edit the medical record. Contact your health care provider to request changes and keep your care team informed of updates.</p>
 
       <div class="grid">
         <section class="card glucose-card" aria-labelledby="glucose-heading">
-          <div class="card-head">
-            <div>
-              <h2 id="glucose-heading">Glucose</h2>
-              <span class="small" id="glucose-time">No readings loaded</span>
-            </div>
-            <span class="status" id="source-status">Sandbox record</span>
-          </div>
-
-          <div class="reading-line">
-            <span class="reading" id="glucose-value">—</span>
-            <span class="small" id="glucose-unit"></span>
-            <span class="trend" id="glucose-trend" hidden></span>
-          </div>
-
-          <div class="small" id="glucose-caption">
-            Readings from the patient record appear here when available.
-          </div>
-          <svg id="glucose-chart" class="chart" viewBox="0 0 600 100"
-               role="img" aria-label="Recent glucose readings"></svg>
-
+          <div class="cardhead"><div><h2 id="glucose-heading">Glucose</h2><span class="small" id="glucose-time">No readings loaded</span></div><span class="status" id="source-status">Sandbox record</span></div>
+          <div class="readingline"><span class="reading" id="glucose-value">—</span><span class="unit" id="glucose-unit"></span><span class="trend" id="glucose-trend" hidden></span></div>
+          <div class="small" id="glucose-caption">Readings from the patient record appear here when available.</div>
+          <svg id="glucose-chart" class="chart" viewBox="0 0 600 100" role="img" aria-label="Recent glucose readings"></svg>
           <form id="glucose-form" class="glucose-form">
-            <div>
-              <label for="manual-glucose">Add a manual reading</label>
-              <input id="manual-glucose" type="number" min="1" max="1000"
-                     step="any" placeholder="Value" required>
-            </div>
-            <div>
-              <label for="manual-unit">Unit</label>
-              <select id="manual-unit">
-                <option>mg/dL</option>
-                <option>mmol/L</option>
-              </select>
-            </div>
+            <div><label for="manual-glucose">Add a manual reading</label><input id="manual-glucose" type="number" min="1" max="1000" step="any" placeholder="Value" required></div>
+            <div><label for="manual-unit">Unit</label><select id="manual-unit"><option>mg/dL</option><option>mmol/L</option></select></div>
             <button class="primary" type="submit">Save reading</button>
           </form>
-          <p class="small">Manual entries stay in this browser. They are not sent to your medical record.</p>
+          <div class="small" style="margin-top:7px">Manual entries are saved only in this browser and are not sent to your medical record.</div>
         </section>
 
-        <section class="card" aria-labelledby="medication-heading">
-          <div class="card-head">
-            <div>
-              <h2 id="medication-heading">Medication</h2>
-              <span class="small">From your patient record</span>
-            </div>
-          </div>
-          <ul class="log-list" id="medication-list">
-            <li class="empty">Loading medications…</li>
-          </ul>
+        <section class="card" aria-labelledby="med-heading">
+          <div class="cardhead"><div><h2 id="med-heading">Medication</h2><span class="small">From your patient record</span></div></div>
+          <ul class="log-list" id="medication-list"><li class="empty">Loading medications…</li></ul>
         </section>
 
         <section class="card" aria-labelledby="symptom-heading">
           <h2 id="symptom-heading">Symptom tracking</h2>
           <p class="small">Record how you feel and when it happened.</p>
-
           <form id="symptom-form" class="symptom-form">
-            <div>
-              <label for="symptom-name">Symptom</label>
-              <input id="symptom-name" required maxlength="80"
-                     placeholder="For example, shaky">
-            </div>
-            <div>
-              <label for="symptom-severity">Severity</label>
-              <select id="symptom-severity">
-                <option>Mild</option>
-                <option>Moderate</option>
-                <option>Severe</option>
-              </select>
-            </div>
-            <div class="wide">
-              <label for="symptom-note">Optional note</label>
-              <textarea id="symptom-note" maxlength="300"
-                        placeholder="What else would you like to remember?"></textarea>
-            </div>
-            <div class="wide">
-              <button class="primary" type="submit">Save symptom</button>
-            </div>
+            <div><label for="symptom-name">Symptom</label><input id="symptom-name" required maxlength="80" placeholder="For example, shaky"></div>
+            <div><label for="symptom-severity">Severity</label><select id="symptom-severity"><option>Mild</option><option>Moderate</option><option>Severe</option></select></div>
+            <div class="wide"><label for="symptom-note">Optional note</label><textarea id="symptom-note" maxlength="300" placeholder="What else would you like to remember?"></textarea></div>
+            <div class="wide"><button class="primary" type="submit">Save symptom</button></div>
           </form>
-
           <ul class="symptom-list" id="symptom-list"></ul>
-          <p class="small">Symptom notes stay in this browser. They are not sent to a clinician.</p>
+          <div class="small">Symptom notes are stored only in this browser. They are not sent to a clinician.</div>
         </section>
       </div>
 
       <details class="details">
         <summary>Planned for a later version</summary>
-        <p class="small">These features are part of the longer-term app plan:</p>
-        <ul>
-          <li>Blood pressure monitoring</li>
-          <li>Water intake</li>
-          <li>Meals and nutrition planning</li>
-          <li>Exercise and activity tracking</li>
-          <li>Goals dashboard</li>
-          <li>Care team directory</li>
-          <li>Appointment reminders</li>
-          <li>Clinician messaging</li>
-          <li>Time in range analytics</li>
-          <li>Device monitoring</li>
-        </ul>
+        <p class="small">These features are part of the longer-term app plan, but are not included in this first version.</p>
+        <ul><li>Blood pressure monitoring</li><li>Water intake</li><li>Meals and nutrition planning</li><li>Exercise and activity tracking</li><li>Goals dashboard</li><li>Care team directory</li><li>Appointment reminders</li><li>Clinician messaging</li><li>Time in range analytics</li><li>Device monitoring</li></ul>
       </details>
 
-      <details class="details">
-        <summary>Other information in my record</summary>
-        <h2>Health conditions</h2><ul id="problems"></ul>
-        <h2>Allergies</h2><ul id="allergies"></ul>
-        <h2>Immunizations</h2><ul id="immunizations"></ul>
-        <h2>Other results</h2><ul id="results"></ul>
+      <details class="details" id="ips-summary">
+        <summary>My International Patient Summary</summary>
+        <p class="small">A portable view of the health information available in this sandbox record.</p>
+        <h3>Health conditions</h3><ul id="problems"></ul>
+        <h3>Allergies</h3><ul id="allergies"></ul>
+        <h3>Medications</h3><ul id="ips-medications"></ul>
+        <h3>Immunizations</h3><ul id="immunizations"></ul>
+        <h3>Other results</h3><ul id="results"></ul>
+        <h3>SMART Health Link</h3>
+        <p class="small">Creates an encrypted copy of this summary and uploads it to the public SHL demo service so it can be opened from a link or QR code. Use this demo with sandbox data only.</p>
+        <p><button id="share" class="primary" type="button">Create SMART Health Link</button></p>
+        <p id="share-status" class="small" role="status"></p>
+        <textarea id="share-link" class="share-link" hidden readonly aria-label="SMART Health Link"></textarea>
+        <p><button id="copy-link" class="secondary" type="button" hidden>Copy health link</button></p>
+        <div id="qr" aria-label="QR code for the SMART Health Link"></div>
       </details>
-
-      <p style="margin-top:15px">
-        <a href="./" id="sign-out" class="small">Sign out of Health Record</a>
-      </p>
-      <p class="bottom">
-        This learning version uses SMART sandbox records only. It is not an
-        emergency service or a substitute for your care team's advice.
-      </p>
+      <p style="margin-top:15px"><a href="./" id="sign-out" class="small">Sign out of Health Record</a></p>
+      <p class="bottom">This learning version is for SMART sandbox data only. It is not an emergency service or a substitute for your care team's advice.</p>
     </section>
 
     <p id="error" class="notice error" hidden role="alert"></p>
   </main>
 
   <script>
-    // This page keeps the SMART sign-in and FHIR reading approach from your
-    // uploaded index.html. New notes stay in this browser only.
+    // This page keeps the SMART sign-in and FHIR reading approach from the index.html.
+    // Dose confirmations, manual readings, and symptom notes stay in this browser only.
     const params = new URLSearchParams(location.search);
-    const returnedFromSignIn =
-      params.has("code") || params.has("state") || params.has("error");
-
+    const returnedFromSignIn = params.has("code") || params.has("state") || params.has("error");
     let currentPatientId = "";
-    let patientRecord = null;
+    let record = null;
 
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
@@ -592,18 +114,31 @@
       location.href = "./";
     });
 
+    document.getElementById("share").addEventListener("click", function () {
+      createHealthLink(record).catch(function (error) {
+        document.getElementById("share-status").textContent =
+          error.message || String(error);
+      });
+    });
+
+    document.getElementById("copy-link").addEventListener("click", function () {
+      const box = document.getElementById("share-link");
+      box.select();
+      navigator.clipboard.writeText(box.value).then(function () {
+        document.getElementById("share-status").textContent = "Link copied.";
+      }).catch(function () {
+        document.getElementById("share-status").textContent = "Select the link above and copy it.";
+      });
+    });
+
     if (returnedFromSignIn) {
-      FHIR.oauth2.ready()
-        .then(loadPatientRecord)
-        .then(showApp)
-        .catch(showError);
+      FHIR.oauth2.ready().then(loadPatientRecord).then(showApp).catch(showError);
     } else {
       document.getElementById("signed-out").hidden = false;
     }
 
     function loadPatientRecord(client) {
       currentPatientId = client.patient.id;
-
       return Promise.all([
         client.patient.read(),
         search(client, "Condition", currentPatientId),
@@ -612,444 +147,289 @@
         search(client, "Immunization", currentPatientId),
         search(client, "Observation", currentPatientId)
       ]).then(function (rows) {
-        patientRecord = {
-          patient: rows[0],
-          problems: rows[1],
-          allergies: rows[2],
-          medications: rows[3],
-          immunizations: rows[4],
-          observations: rows[5]
-        };
-        return patientRecord;
+        record = { patient: rows[0], problems: rows[1], allergies: rows[2], medications: rows[3], immunizations: rows[4], observations: rows[5] };
+        return record;
       });
     }
 
     function search(client, resourceType, patientId) {
-      const query = resourceType + "?patient=" +
-        encodeURIComponent(patientId) + "&_count=100";
-
-      return client.request(query)
-        .then(function (bundle) {
-          return ((bundle && bundle.entry) || [])
-            .map(function (entry) { return entry.resource; })
-            .filter(Boolean);
-        })
-        .catch(function () {
-          return [];
-        });
+      const query = resourceType + "?patient=" + encodeURIComponent(patientId) + "&_count=100";
+      return client.request(query).then(function (bundle) {
+        return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
+      }).catch(function () { return []; });
     }
 
     function showApp(data) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("app").hidden = false;
-
       const patient = data.patient;
-      document.getElementById("patient-name").textContent =
-        formatPatientName(patient);
-
-      const country = (patient.address || [])
-        .map(function (address) { return address.country; })
-        .filter(Boolean)[0] || "";
-
-      document.getElementById("patient-details").textContent = [
-        patient.birthDate ? "Born " + patient.birthDate : "",
-        patient.gender ? "Gender recorded: " + patient.gender : "",
-        country ? "Country: " + country : ""
-      ].filter(Boolean).join(" · ");
-
+      const name = formatName(patient);
+      document.getElementById("patient-name").textContent = name;
+      const country = (patient.address || []).map(function (address) { return address.country; }).filter(Boolean)[0] || "";
+      document.getElementById("patient-details").textContent = [patient.birthDate ? "Born " + patient.birthDate : "", patient.gender ? "Gender recorded: " + patient.gender : "", country ? "Country: " + country : ""].filter(Boolean).join(" · ");
       renderGlucose(data.observations);
       renderMedications(data.medications);
-      renderLocalSymptoms();
-
-      fillList("problems", data.problems, function (item) {
-        return codeText(item.code);
-      });
-      fillList("allergies", data.allergies, function (item) {
-        return codeText(item.code);
-      });
-      fillList("immunizations", data.immunizations, function (item) {
-        return codeText(item.vaccineCode);
-      });
-      fillList("results", data.observations.filter(function (item) {
-        return !isGlucose(item);
-      }), resultLine);
+      renderLocalLogs();
+      fillList("problems", data.problems, function (item) { return codeText(item.code); });
+      fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
+      fillList("ips-medications", data.medications, medicationName);
+      fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
+      fillList("results", data.observations.filter(function (item) { return !isGlucose(item); }), resultLine);
     }
 
     function renderGlucose(observations) {
-      const recordReadings = observations
-        .filter(isGlucose)
-        .map(function (item) {
-          const quantity = item.valueQuantity || {};
-          return {
-            value: quantity.value,
-            unit: quantity.unit || quantity.code || "",
-            time: item.effectiveDateTime || item.issued || "",
-            source: "FHIR patient record"
-          };
-        })
-        .filter(function (item) {
-          return Number.isFinite(Number(item.value));
-        });
-
-      const allReadings = recordReadings.concat(getLocal("glucose"));
-      allReadings.sort(function (a, b) {
-        return new Date(a.time).getTime() - new Date(b.time).getTime();
-      });
-
-      const latest = allReadings[allReadings.length - 1];
-
+      const remote = observations.filter(isGlucose).map(function (item) {
+        const quantity = item.valueQuantity || {};
+        return { value: quantity.value, unit: quantity.unit || quantity.code || "", time: item.effectiveDateTime || item.issued || "", source: "Patient record" };
+      }).filter(function (item) { return Number.isFinite(Number(item.value)); });
+      const local = getLocal("glucose");
+      const readings = remote.concat(local).sort(function (a, b) { return new Date(a.time).getTime() - new Date(b.time).getTime(); });
+      const latest = readings[readings.length - 1];
       if (!latest) {
         document.getElementById("glucose-value").textContent = "—";
         document.getElementById("glucose-unit").textContent = "";
-        document.getElementById("glucose-time").textContent =
-          "No glucose readings found in this record";
-        document.getElementById("glucose-caption").textContent =
-          "Add a manual reading below. It will stay in this browser.";
+        document.getElementById("glucose-time").textContent = "No glucose readings found in this record";
+        document.getElementById("glucose-caption").textContent = "Use the form to add a manual reading. It will stay in this browser.";
         drawChart([]);
         return;
       }
-
       document.getElementById("glucose-value").textContent = latest.value;
       document.getElementById("glucose-unit").textContent = latest.unit;
-      document.getElementById("glucose-time").textContent =
-        formatDate(latest.time);
-      document.getElementById("glucose-caption").textContent =
-        latest.source + " · Follow the target range set with your care team.";
+      document.getElementById("glucose-time").textContent = formatDate(latest.time);
+      document.getElementById("glucose-caption").textContent = latest.source + " · Follow the target range set with your care team.";
       document.getElementById("source-status").textContent = latest.source;
-
-      const sameUnit = allReadings.filter(function (item) {
-        return item.unit === latest.unit;
-      });
+      const sameUnit = readings.filter(function (item) { return item.unit === latest.unit; });
       const recent = sameUnit.slice(-3);
-
       if (recent.length > 1) {
-        const previous = Number(recent[recent.length - 2].value);
-        const current = Number(recent[recent.length - 1].value);
-        const difference = current - previous;
+        const difference = Number(recent[recent.length - 1].value) - Number(recent[recent.length - 2].value);
         const trend = document.getElementById("glucose-trend");
-
         trend.hidden = false;
-        trend.textContent = Math.abs(difference) < 1
-          ? "→ Steady"
-          : difference > 0 ? "↑ Rising" : "↓ Falling";
+        trend.textContent = Math.abs(difference) < 1 ? "→ Steady" : difference > 0 ? "↑ Rising" : "↓ Falling";
       }
-
       drawChart(sameUnit.slice(-12));
     }
 
     function isGlucose(item) {
       const code = item.code || {};
-      const text = (code.text || "") + " " +
-        (code.coding || []).map(function (part) {
-          return (part.display || "") + " " + (part.code || "");
-        }).join(" ");
-
+      const text = (code.text || "") + " " + (code.coding || []).map(function (part) { return (part.display || "") + " " + (part.code || ""); }).join(" ");
       return /glucose/i.test(text);
     }
 
     function drawChart(readings) {
       const svg = document.getElementById("glucose-chart");
       svg.textContent = "";
-
-      if (!readings.length) {
-        return;
-      }
-
-      const values = readings.map(function (item) {
-        return Number(item.value);
-      });
-      const min = Math.min.apply(null, values);
-      const max = Math.max.apply(null, values);
-      const span = Math.max(max - min, 1);
-
-      const points = values.map(function (value, index) {
-        return {
-          x: 8 + index * (584 / Math.max(values.length - 1, 1)),
-          y: 84 - ((value - min) / span) * 62
-        };
-      });
-
-      const fill = document.createElementNS(
-        "http://www.w3.org/2000/svg", "polygon"
-      );
-      fill.setAttribute(
-        "points",
-        "8,92 " + points.map(function (point) {
-          return point.x + "," + point.y;
-        }).join(" ") + " 592,92"
-      );
-      fill.setAttribute("class", "chart-fill");
-      svg.appendChild(fill);
-
-      const line = document.createElementNS(
-        "http://www.w3.org/2000/svg", "polyline"
-      );
-      line.setAttribute(
-        "points",
-        points.map(function (point) {
-          return point.x + "," + point.y;
-        }).join(" ")
-      );
-      line.setAttribute("class", "chart-line");
-      svg.appendChild(line);
-
-      const point = document.createElementNS(
-        "http://www.w3.org/2000/svg", "circle"
-      );
-      point.setAttribute("cx", points[points.length - 1].x);
-      point.setAttribute("cy", points[points.length - 1].y);
-      point.setAttribute("r", "4");
-      point.setAttribute("class", "chart-point");
-      svg.appendChild(point);
+      if (!readings.length) return;
+      const values = readings.map(function (item) { return Number(item.value); });
+      const min = Math.min.apply(null, values), max = Math.max.apply(null, values), span = Math.max(max - min, 1);
+      const points = values.map(function (value, index) { return { x: 8 + index * (584 / Math.max(values.length - 1, 1)), y: 84 - ((value - min) / span) * 62 }; });
+      const fill = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+      fill.setAttribute("points", "8,92 " + points.map(function (p) { return p.x + "," + p.y; }).join(" ") + " 592,92"); fill.setAttribute("class", "chart-fill"); svg.appendChild(fill);
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+      line.setAttribute("points", points.map(function (p) { return p.x + "," + p.y; }).join(" ")); line.setAttribute("class", "chart-line"); svg.appendChild(line);
+      const point = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      point.setAttribute("cx", points[points.length - 1].x); point.setAttribute("cy", points[points.length - 1].y); point.setAttribute("r", "4"); point.setAttribute("class", "chart-point"); svg.appendChild(point);
     }
 
     function renderMedications(items) {
-      const list = document.getElementById("medication-list");
-      list.textContent = "";
-
-      const active = items.filter(function (item) {
-        return !["stopped", "cancelled", "entered-in-error", "completed"]
-          .includes(item.status);
-      });
-
-      if (!active.length) {
-        addEmptyRow(list, "No medication requests were found in this record.");
-        return;
-      }
-
+      const list = document.getElementById("medication-list"); list.textContent = "";
+      const active = items.filter(function (item) { return !["stopped", "cancelled", "entered-in-error", "completed"].includes(item.status); });
+      if (!active.length) { list.innerHTML = '<li class="empty">No medication requests were found in this record.</li>'; return; }
       active.forEach(function (item) {
         const row = document.createElement("li");
-        const description = document.createElement("div");
-        const name = document.createElement("strong");
-        const details = document.createElement("span");
-
-        name.textContent = medicationName(item);
-        details.className = "detail";
-        details.textContent = dosageText(item) || item.status || "Medication request";
-        description.append(name, details);
-        row.appendChild(description);
-
+        const text = document.createElement("div");
+        const title = document.createElement("strong"); title.textContent = medicationName(item);
+        const detail = document.createElement("span"); detail.className = "detail"; detail.textContent = dosageText(item) || item.status || "Medication request";
+        text.append(title, detail); row.appendChild(text);
         const key = "med-" + (item.id || medicationName(item));
-        const button = document.createElement("button");
-        button.className = "secondary";
-
-        const alreadyLogged = getLocal("taken").some(function (entry) {
-          return entry.key === key && isToday(entry.time);
-        });
-
-        button.textContent = alreadyLogged ? "Logged today" : "Log dose";
-        button.disabled = alreadyLogged;
-
-        button.addEventListener("click", function () {
-          const logs = getLocal("taken");
-          logs.push({
-            key: key,
-            name: medicationName(item),
-            time: new Date().toISOString()
-          });
-          saveLocal("taken", logs);
-          renderMedications(items);
-        });
-
-        row.appendChild(button);
-        list.appendChild(row);
+        const button = document.createElement("button"); button.className = "secondary";
+        const taken = getLocal("taken").some(function (entry) { return entry.key === key && isToday(entry.time); });
+        button.textContent = taken ? "Logged today" : "Log dose"; button.disabled = taken;
+        button.addEventListener("click", function () { const logs = getLocal("taken"); logs.push({ key: key, name: medicationName(item), time: new Date().toISOString() }); saveLocal("taken", logs); renderMedications(items); });
+        row.appendChild(button); list.appendChild(row);
       });
     }
 
     document.getElementById("glucose-form").addEventListener("submit", function (event) {
       event.preventDefault();
-
-      const logs = getLocal("glucose");
-      logs.push({
-        value: document.getElementById("manual-glucose").value,
-        unit: document.getElementById("manual-unit").value,
-        time: new Date().toISOString(),
-        source: "Manual entry"
-      });
-
-      saveLocal("glucose", logs);
-      document.getElementById("manual-glucose").value = "";
-      renderGlucose(patientRecord.observations);
-      showMessage("Manual reading saved in this browser.");
+      const logs = getLocal("glucose"); logs.push({ value: document.getElementById("manual-glucose").value, unit: document.getElementById("manual-unit").value, time: new Date().toISOString(), source: "Manual entry" });
+      saveLocal("glucose", logs); document.getElementById("manual-glucose").value = ""; renderGlucose(record.observations);
+      showMessage("Manual reading saved in this browser only.", "success");
     });
 
     document.getElementById("symptom-form").addEventListener("submit", function (event) {
       event.preventDefault();
-
-      const logs = getLocal("symptoms");
-      logs.unshift({
-        name: document.getElementById("symptom-name").value.trim(),
-        severity: document.getElementById("symptom-severity").value,
-        note: document.getElementById("symptom-note").value.trim(),
-        time: new Date().toISOString()
-      });
-
-      saveLocal("symptoms", logs);
-      event.target.reset();
-      renderLocalSymptoms();
-      showMessage("Symptom note saved in this browser.");
+      const logs = getLocal("symptoms"); logs.unshift({ name: document.getElementById("symptom-name").value.trim(), severity: document.getElementById("symptom-severity").value, note: document.getElementById("symptom-note").value.trim(), time: new Date().toISOString() });
+      saveLocal("symptoms", logs); event.target.reset(); renderLocalLogs(); showMessage("Symptom note saved in this browser only.", "success");
     });
 
-    function renderLocalSymptoms() {
-      const list = document.getElementById("symptom-list");
-      list.textContent = "";
+    function renderLocalLogs() {
+      const list = document.getElementById("symptom-list"); list.textContent = "";
       const symptoms = getLocal("symptoms");
+      if (!symptoms.length) { const empty = document.createElement("li"); empty.className = "empty"; empty.textContent = "No symptoms recorded yet."; list.appendChild(empty); }
+      symptoms.slice(0, 8).forEach(function (item) { const row = document.createElement("li"); row.textContent = item.name + " · " + item.severity + " · " + formatDate(item.time) + (item.note ? " · " + item.note : ""); list.appendChild(row); });
+    }
 
-      if (!symptoms.length) {
-        addEmptyRow(list, "No symptoms recorded yet.");
-      }
+    function localKey(name) { return "glucocare-" + currentPatientId + "-" + name; }
+    function getLocal(name) { try { return JSON.parse(localStorage.getItem(localKey(name)) || "[]"); } catch (error) { return []; } }
+    function saveLocal(name, items) { localStorage.setItem(localKey(name), JSON.stringify(items)); }
+    function isToday(value) { return new Date(value).toDateString() === new Date().toDateString(); }
+    function formatDate(value) { if (!value) return "Time not recorded"; const date = new Date(value); return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(undefined, { month:"short", day:"numeric", hour:"numeric", minute:"2-digit" }).format(date); }
+    function formatName(patient) { const names = patient.name || []; const name = names.find(function (item) { return item.use === "official"; }) || names[0]; if (!name) return "Patient"; if (name.text) return name.text; return ((name.given || []).join(" ") + " " + (name.family || "")).trim() || "Patient"; }
+    function medicationName(item) { const concept = item.medicationCodeableConcept; if (concept) return codeText(concept) || "Medication"; return item.medicationReference && item.medicationReference.display || "Medication"; }
+    function dosageText(item) { const instructions = item.dosageInstruction || []; return instructions.map(function (instruction) { if (instruction.text) return instruction.text; const dose = instruction.doseAndRate && instruction.doseAndRate[0] && instruction.doseAndRate[0].doseQuantity; return dose ? dose.value + " " + (dose.unit || "") : ""; }).filter(Boolean).join("; "); }
+    function codeText(codeable) { if (!codeable) return ""; if (codeable.text) return codeable.text; const coding = (codeable.coding || [])[0]; return coding && (coding.display || coding.code) || ""; }
+    function resultLine(item) { const name = codeText(item.code) || "Result"; const quantity = item.valueQuantity; if (quantity && quantity.value != null) return name + ": " + quantity.value + " " + (quantity.unit || ""); return name; }
+    function fillList(id, items, label) { const list = document.getElementById(id); list.textContent = ""; if (!items.length) { const row = document.createElement("li"); row.textContent = "None found in this record."; list.appendChild(row); return; } items.forEach(function (item) { const row = document.createElement("li"); row.textContent = label(item) || "Unnamed"; list.appendChild(row); }); }
+    function showMessage(message, kind) { const box = document.getElementById("message"); box.textContent = message; box.className = "notice " + (kind || ""); box.hidden = false; setTimeout(function () { box.hidden = true; }, 5000); }
 
-      symptoms.slice(0, 8).forEach(function (item) {
-        const row = document.createElement("li");
-        row.textContent = item.name + " · " + item.severity + " · " +
-          formatDate(item.time) + (item.note ? " · " + item.note : "");
-        list.appendChild(row);
+    // Builds an International Patient Summary, encrypts it in this browser,
+    // and uploads the encrypted file to the public SMART Health Link.
+    async function createHealthLink(data) {
+      const status = document.getElementById("share-status");
+      status.textContent = "Encrypting the summary…";
+
+      const jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+      const bundle = ipsBundle(data);
+      const keyBytes = crypto.getRandomValues(new Uint8Array(32));
+      const key = base64url(keyBytes);
+      const token = await new jose.CompactEncrypt(
+        new TextEncoder().encode(JSON.stringify(bundle))
+      ).setProtectedHeader({
+        alg: "dir", enc: "A256GCM", cty: "application/fhir+json"
+      }).encrypt(keyBytes);
+
+      status.textContent = "Uploading the encrypted summary to the demo service…";
+      const created = await fetch("https://api.vaxx.link/api/shl", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}"
       });
-    }
-
-    function localKey(name) {
-      return "careloop-" + currentPatientId + "-" + name;
-    }
-
-    function getLocal(name) {
-      try {
-        return JSON.parse(localStorage.getItem(localKey(name)) || "[]");
-      } catch (error) {
-        return [];
-      }
-    }
-
-    function saveLocal(name, items) {
-      localStorage.setItem(localKey(name), JSON.stringify(items));
-    }
-
-    function isToday(value) {
-      return new Date(value).toDateString() === new Date().toDateString();
-    }
-
-    function formatDate(value) {
-      if (!value) {
-        return "Time not recorded";
+      if (!created.ok) {
+        throw new Error("Could not create a health link (" + created.status + ").");
       }
 
-      const date = new Date(value);
-      if (Number.isNaN(date.getTime())) {
-        return value;
-      }
-
-      return new Intl.DateTimeFormat(undefined, {
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit"
-      }).format(date);
-    }
-
-    function formatPatientName(patient) {
-      const names = patient.name || [];
-      const name = names.find(function (item) {
-        return item.use === "official";
-      }) || names[0];
-
-      if (!name) {
-        return "Name not recorded";
-      }
-      if (name.text) {
-        return name.text;
-      }
-
-      return ((name.given || []).join(" ") + " " +
-        (name.family || "")).trim() || "Name not recorded";
-    }
-
-    function medicationName(item) {
-      if (item.medicationCodeableConcept) {
-        return codeText(item.medicationCodeableConcept) || "Medication";
-      }
-
-      return item.medicationReference &&
-        item.medicationReference.display || "Medication";
-    }
-
-    function dosageText(item) {
-      const instructions = item.dosageInstruction || [];
-
-      return instructions.map(function (instruction) {
-        if (instruction.text) {
-          return instruction.text;
+      const shl = await created.json();
+      const uploaded = await fetch(
+        "https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file",
+        {
+          method: "POST",
+          headers: {
+            "content-type": "application/fhir+json",
+            authorization: "Bearer " + shl.managementToken
+          },
+          body: token
         }
+      );
+      if (!uploaded.ok) {
+        throw new Error("Could not upload the encrypted summary (" + uploaded.status + ").");
+      }
 
-        const dose = instruction.doseAndRate &&
-          instruction.doseAndRate[0] &&
-          instruction.doseAndRate[0].doseQuantity;
+      const payload = {
+        url: "https://api.vaxx.link/api/shl/" + shl.id,
+        key: key,
+        label: "International Patient Summary"
+      };
+      const shlink = "shlink:/" + base64url(JSON.stringify(payload));
+      const viewer = "https://viewer.tcpdev.org/shlink.html#" + shlink;
 
-        return dose ? dose.value + " " + (dose.unit || "") : "";
-      }).filter(Boolean).join("; ");
+      const box = document.getElementById("share-link");
+      box.hidden = false;
+      box.value = viewer;
+      document.getElementById("copy-link").hidden = false;
+      drawQr(viewer);
+      status.textContent = "Link ready. Scan the QR code or use Copy health link.";
     }
 
-    function codeText(codeable) {
-      if (!codeable) {
-        return "";
-      }
-      if (codeable.text) {
-        return codeable.text;
-      }
+    function ipsBundle(data) {
+      const patient = data.patient;
+      const patientEntry = entry(patient);
+      const problems = data.problems.map(entry);
+      const allergies = data.allergies.map(entry);
+      const medications = data.medications.map(entry);
+      const immunizations = data.immunizations.map(entry);
+      const results = data.observations.map(entry);
+      const entries = [patientEntry].concat(
+        problems, allergies, medications, immunizations, results
+      );
 
-      const coding = (codeable.coding || [])[0];
-      return coding && (coding.display || coding.code) || "";
+      const composition = {
+        resourceType: "Composition",
+        status: "final",
+        type: loinc("60591-5", "Patient summary Document"),
+        subject: { reference: patientEntry.fullUrl },
+        date: new Date().toISOString(),
+        title: "International Patient Summary",
+        author: [{ display: "CareLoop" }],
+        section: [
+          section("Problems", "11450-4", problems),
+          section("Allergies and intolerances", "48765-2", allergies),
+          section("Medications", "10160-0", medications),
+          section("Immunizations", "11369-6", immunizations),
+          section("Results", "30954-2", results)
+        ]
+      };
+
+      entries.unshift(entry(composition));
+      return {
+        resourceType: "Bundle",
+        type: "document",
+        timestamp: new Date().toISOString(),
+        entry: entries
+      };
     }
 
-    function resultLine(item) {
-      const name = codeText(item.code) || "Result";
-      const quantity = item.valueQuantity;
-
-      if (quantity && quantity.value != null) {
-        return name + ": " + quantity.value + " " + (quantity.unit || "");
+    function entry(resource) {
+      if (!resource.id) {
+        resource.id = crypto.randomUUID();
       }
-      return name;
+      return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
     }
 
-    function fillList(id, items, label) {
-      const list = document.getElementById(id);
-      list.textContent = "";
-
-      if (!items.length) {
-        addEmptyRow(list, "None found in this record.");
-        return;
+    function section(title, code, sectionEntries) {
+      const result = { title: title, code: loinc(code, title) };
+      if (sectionEntries.length) {
+        result.entry = sectionEntries.map(function (item) {
+          return { reference: item.fullUrl };
+        });
+      } else {
+        result.emptyReason = { text: "No information available" };
       }
+      return result;
+    }
 
-      items.forEach(function (item) {
-        const row = document.createElement("li");
-        row.textContent = label(item) || "Unnamed";
-        list.appendChild(row);
+    function loinc(code, display) {
+      return {
+        coding: [{ system: "http://loinc.org", code: code, display: display }]
+      };
+    }
+
+    function drawQr(text) {
+      const holder = document.getElementById("qr");
+      holder.style.display = "block";
+      holder.textContent = "";
+      new QRCode(holder, {
+        text: text,
+        width: 240,
+        height: 240,
+        correctLevel: QRCode.CorrectLevel.L
       });
     }
 
-    function addEmptyRow(list, message) {
-      const row = document.createElement("li");
-      row.className = "empty";
-      row.textContent = message;
-      list.appendChild(row);
+    function base64url(value) {
+      const bytes = typeof value === "string"
+        ? new TextEncoder().encode(value)
+        : value;
+      let binary = "";
+      bytes.forEach(function (byte) {
+        binary += String.fromCharCode(byte);
+      });
+      return btoa(binary).replace(/=+$/g, "")
+        .replace(/\+/g, "-").replace(/\//g, "_");
     }
 
-    function showMessage(message) {
-      const box = document.getElementById("message");
-      box.textContent = message;
-      box.hidden = false;
-
-      setTimeout(function () {
-        box.hidden = true;
-      }, 5000);
-    }
-
-    function showError(error) {
-      document.getElementById("signed-out").hidden = true;
-      const box = document.getElementById("error");
-      box.hidden = false;
-      box.textContent = "Could not load your sandbox record. " +
-        ((error && error.message) || String(error)) +
-        " Go back and try signing in again.";
-    }
+    function showError(error) { document.getElementById("signed-out").hidden = true; const node = document.getElementById("error"); node.hidden = false; node.textContent = "Could not load your sandbox record. " + ((error && error.message) || String(error)) + " Go back and try signing in again."; }
   </script>
 </body>
 </html>
+```
+  
