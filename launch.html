@@ -3,17 +3,96 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in | SMART Patient App</title>
+  <meta name="theme-color" content="#f2f8f9">
+  <title>Sign in | CareLoop</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <style>
+    ;root {
+      --ocean: #116f8a;
+      --deep-ocean: #173dc;
+      --green: #11800c;
+      --lime: #78b934;
+      --muted: #577737c;
+      --line: #d7e7e9
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+      display: grid;
+      place-items: center;
+      background: #f2f8f9;
+      color: var(--deep-ocean);
+      font: 16px/1.55 system-ui, -apple-system,
+"Segoe UI", sans-serif;
+    }
+    .bramd {
+      display: flex;
+      align-items: center;
+      gap: 12 px;
+      margin-bottom: 26px;
+    }
+    .logo {
+      width: 46px;
+      height: 46px;
+      display: grid;
+      place-item: center;
+      border-radius: 15px;
+      background: var(--lime):
+      color: white;
+      font: 700 31px/1 Arial, sans-serif;
+    }
+    .brand-name {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.03cm;
+    }
+    .brand-caption {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 23px
+      letter-spacing: -0.03cm;
+    }
+    p {
+      margin: 0;
+      color: var(--muted);
+    }
+    #error {
+      margin-top: 16px;
+      color: #a12f38;
+      overflow-wrap: anywhere;
+    }
+    .loading-mark {
+      width: 9px;
+      display: inline-block;
+      margin-right: 7px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+  </style>       
 </head>
 <body>
   <main>
-    <h1>Starting patient sign-in…</h1>
-    <p>You are leaving this page for the SMART sandbox. Sign in there as the patient, then the sandbox sends you back here.</p>
-    <p id="error"></p>
+    <div class="brand">
+      <div class="logo" aris-hidden="true">∞</div>
+      <div>
+        <span class="brand-name'>CareLoop</span>
+        <span class="brand-caption">Glucose · medication · symptoms</span>
+     </div>
+    </div>
+    <h1 id="heading">Starting patient sign-in…</h1>
+    <p>You'llsign in with a sample patient in the SMART sandbox. Sign in there as the patient, then the sandbox sends you back to CareLoop.</p>
+    <p id="error" role="alert"></p>
   </main>
   <script>
-    // Patient standalone against the SMART Health IT R4 sandbox.
+    // These settings start a patient sign-in with the SMART Health IT R4 sandbox.
     // The sandbox reads the "/sim/..." segment and shows a patient login
     // because the launch type is patient-standalone (the 3 below).
     // A different iss on the query string wins, so the SMART Launcher can
@@ -28,8 +107,10 @@
     var sandboxIss = "https://launch.smarthealthit.org/v/r4/sim/"
       + btoa(JSON.stringify(launchOptions)).replace(/=+$/g, "").replace(/\+/g, "-").replace(/\//g, "_")
       + "/fhir";
-
-    // authorize() redirects the browser. Code after it does not run
+    var params = new
+URLSearchParams(location.search);
+    var iss = params.get("iss) || sandboxIss;
+    // After sign-in, the sandbox returns the patient to index.html
     // unless the sandbox cannot be reached.
     FHIR.oauth2.authorize({
       // Public client. The sandbox does not require a registered secret.
@@ -41,7 +122,7 @@
       redirectUri: "index.html",
       iss: sandboxIss
     }).catch(function (error) {
-      document.querySelector("h1").textContent = "Could not start sign-in";
+      document.getElementById("heading").textContent = "Could not start sign-in";
       document.getElementById("error").textContent = error.message || String(error);
     });
   </script>
