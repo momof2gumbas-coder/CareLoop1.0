@@ -1,14 +1,18 @@
-# CareLoop
+# CareLoop Version 1.0
 
 CareLoop is a patient-facing diabetes management application developed using SMART on FHIR standards. The app connects to the SMART Health IT R4 sandbox to retrieve patient data and focuses on three core features in its first version: glucose monitoring, medication management, and symptom tracking.
+
+This version is for learning with the SMART sandbox's synthetic patient records. It is not ready for real patient information or clinical use.
+
+Manual glucose entries, dose confirmations, and symptom notes are kept in the browser's local storage. They are not sent to a medical record or shared with a clinician. Do not enter real patient information. The app does not connect directly to Dexcom, send medication reminders, create medical alerts, or message a clinician.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | `index.html` | CareLoop Dashboard and OAuth redirect target. Shows an International Patient Summary, provides local forms for manual glucose, medication, symptom notes, and can create a SMART Health Link. |
-| `launch.html` | Patient standalone launch. Calls `FHIR.oauth2.authorize()`. |
-| `health.html` | Static hosting smoke check. |
+| `launch.html` | CareLoop branded, patient standalone launch/sign-in page. Calls `FHIR.oauth2.authorize()`. |
+| `health.html` | CareLoop branded static hosting smoke check. |
 | `.nojekyll` | Serves the files as-is on GitHub Pages. |
 | `README.md` | Publishing instructions about first version and how to sign in. |
 
@@ -18,10 +22,9 @@ CareLoop is a patient-facing diabetes management application developed using SMA
 2. In GitHub, open Settings → Pages.
 3. Under Build and deployment, select Deploy from a branch.
 4. Choose the main branch and the / (root) folder, then save.
-5. After GitHub Pages finishes publishing, open the sign-in page:
-   https://momof2gumbas-coder.github.io/FHIR12345/launch.html
-6. Sign in using a sample patient in the SMART sandbox. The sandbox returns you to index.html.
-   
+5. After GitHub Pages finishes publishing, open your site address followed by /launch.html.
+6. On the CareLoop sign-in page, select **Continue to SMART sandbox** and sign in with a sample patient.
+
 | Page | Default GitHub Pages URL |
 | --- | --- |
 | App, after sign-in | `https://<owner>.github.io/<repo>/` |
@@ -34,4 +37,13 @@ These URLs assume a project site with the default domain. A repository named `<o
 
 `launch.html` starts a standalone launch at the [SMART Health IT R4 sandbox](https://launch.smarthealthit.org/). The scope includes `patient/Patient.read` plus the summary resources (AllergyIntolerance, Condition, MedicationRequest, Immunization, Observation). The sandbox does not implement `Patient/$summary`, so `index.html` assembles the [International Patient Summary](https://hl7.org/fhir/uv/ips/) in the browser. **Create health link** encrypts that document and hosts it on the public [SHL demo API](https://api.vaxx.link), then builds a [SMART Health Link](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) you can scan in the [viewer](https://viewer.tcpdev.org/). [HL7 SMART App Launch](https://hl7.org/fhir/smart-app-launch/app-launch.html)
 
-The dashboard reads whatever matching data the selected sample patient has. Some sandbox patients may not have glucose observations or medication requests.
+The **Create SMART Health Link** button encrypts the International Patient Summary in the browser and uploads the encrypted file to the public SHL demo service. The link contains the key needed to open that summary. Keep the link private; anyone who has it can view the shared summary. Use this sharing feature with synthetic sandbox data only.
+
+- Sandbox patients may not have glucose observations or active medication requests. The app shows an empty state when data is missing.
+- Glucose observations are identified by the word “glucose” in their FHIR code display. A clinic may use different codes, so a future integration may need to map additional codes.
+- A manual reading is shown with the record readings but remains local to the current browser and patient session.
+- A medication marked “Log dose” is a personal note. It does not update the prescription record with the care team or notify anyone.
+- The International Patient Summary and SMART Health Link use the FHIR resources available from the sandbox. Manual readings and locally saved notes are not added to the shared summary.
+- Patient's identity box display more prominent, because this version has read-only FHIR access, it does not show an Edit control or change official demographics; it tells the user to contact their provider to correct the record.
+- The source document's glucose and blood-pressure escalation thresholds and clinician notification ideas are design guidance only. This first version does not evaluate medical thresholds, send real-time reports, connect a CGM (Dexcom G7), or trigger emergency actions.
+- CareLoop Version 1.0 places emphasis on a glanceable glucose screen and quick logging. Priority moves symptom tracking into this first version and keeps blood pressure, hydration, nutrition, activity, goals, care team, appointments, clinician messaging, time-in-range, and device management for later launch.  
