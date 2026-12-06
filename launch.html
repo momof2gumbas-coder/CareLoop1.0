@@ -10,7 +10,7 @@
     :root{--ocean:#116f8a;--deep:#173d4c;--green:#11806c;--lime:#78b934;--muted:#57737c;--line:#d7e7e9}
     *{box-sizing:border-box}
     body{min-height:100vh;margin:0;padding:24px;display:grid;place-items:center;background:#f2f8f9;color:var(--deep);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
-    main{width:min(100%,480px);padding:30px;border:1px solid var(--line);border-radius:20px;background:white;box-shadow:0 16px 42px #173d4c12}
+    main{width:min(100%,520px);padding:30px;border:1px solid var(--line);border-radius:20px;background:white;box-shadow:0 16px 42px #173d4c12}
     .brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}
     .logo{width:46px;height:46px;display:grid;place-items:center;border-radius:15px;background:var(--lime);color:white;font:700 31px/1 Arial,sans-serif}
     .brand-name{font-size:20px;font-weight:700;letter-spacing:-.03em}
@@ -20,7 +20,9 @@
     .primary{margin-top:20px;padding:11px 16px;border:0;border-radius:10px;background:var(--ocean);color:#fff;font:650 14px system-ui,sans-serif;cursor:pointer}
     .primary:hover{background:#0d5c73}
     .primary:focus-visible{outline:3px solid #88cb4b;outline-offset:2px}
-    #error{margin-top:16px;color:#a12f38;overflow-wrap:anywhere}
+    .small{margin-top:12px;font-size:12px}
+    #status{margin-top:16px;color:var(--muted);font-size:13px}
+    #error{margin-top:10px;color:#a12f38;overflow-wrap:anywhere;font-size:13px}
   </style>
 </head>
 <body>
@@ -29,40 +31,129 @@
       <div class="logo" aria-hidden="true">∞</div>
       <div>
         <span class="brand-name">CareLoop</span>
-        <span class="brand-caption">Glucose · Medication · Symptoms</span>
+        <span class="brand-caption">Glucose · medication · symptoms</span>
       </div>
     </div>
 
-    <h1 id="heading">Sign in to CareLoop</h1>
-    <p>Continue to the SMART sandbox to sign in with a sample patient. After sign-in, you’ll return to CareLoop.</p>
-    <button id="start-sign-in" class="primary" type="button">Continue to SMART sandbox</button>
+    <h1 id="heading">Choose a sample patient</h1>
+    <p id="intro">Browse the full SMART sample-patient list. After you choose someone, CareLoop will sign in for that sample record and return here with its health information.</p>
+    <button id="browse" class="primary" type="button">Browse sample patients</button>
+    <p class="small">The patient browser opens in a separate window. If it does not open, allow pop-ups for this site and try again.</p>
+    <p id="status" role="status"></p>
     <p id="error" role="alert"></p>
+    <p class="small"><a href="./">Back to CareLoop</a></p>
   </main>
 
   <script>
-    // Start a patient sign-in with the SMART Health IT R4 sandbox.
-    // A SMART Launcher-supplied "iss" address takes precedence.
-    var launchOptions = [
-      3, "", "", "AUTO",
-      0, 0, 0,
-      "", "", "", "", "", "", "",
-      0, 1, ""
-    ];
-
-    var sandboxIss = "https://launch.smarthealthit.org/v/r4/sim/"
-      + btoa(JSON.stringify(launchOptions))
-          .replace(/=+$/g, "")
-          .replace(/\+/g, "-")
-          .replace(/\//g, "_")
-      + "/fhir";
-
+    // The full patient browser is a separate SMART Health IT page.
+    var pickerOrigin = "https://patient-browser.smarthealthit.org";
     var params = new URLSearchParams(location.search);
-    var iss = params.get("iss") || sandboxIss;
+    var suppliedIss = params.get("iss");
 
-    // The CareLoop-branded page stays visible until the patient continues.
-     document.getElementById("start-sign-in").addEventListener("click", function () {
-      document.getElementById("heading").textContent = "Opening the SMART sandbox…";
-      document.getElementById("start-sign-in").disabled = true;
+    document.getElementById("browse").addEventListener("click", choosePatient);
+
+    // If a SMART Launcher supplied an issuer, use its launch context directly.
+    // Otherwise, choose the sample patient record from the full browser.
+    if (suppliedIss) {
+      document.getElementById("heading").textContent = "Continuing SMART sign-in";
+      document.getElementById("intro").textContent = "CareLoop is continuing with the patient context supplied by the SMART Launcher.";
+      document.getElementById("browse").hidden = true;
+      document.getElementById("status").textContent = "Opening the authorized patient record…";
+      authorize(null, suppliedIss);
+    }
+
+    function choosePatient() {
+      clearError();
+      var popup = window.open(
+        pickerOrigin + "/index.html?config=r4",
+        "careloop-patient-picker",
+        "width=1000,height=700"
+      );
+
+      if (!popup) {
+        showError("Your browser blocked the patient browser. Allow pop-ups for this site, then try again.");
+        return;
+      }
+
+      document.getElementById("browse").disabled = true;
+      document.getElementById("status").textContent = "Choose a patient in the new window, then submit your selection.";
+
+      function receivePatient(event) {
+        // Only accept messages from the patient-browser window and its web address.
+        if (event.origin !== pickerOrigin || event.source !== popup || !event.data) {
+          return;
+        }
+
+        if (event.data.type === "ready") {
+          popup.postMessage({
+            type: "config",
+            data: { submitStrategy: "manual", outputMode: "id-list" }
+          }, pickerOrigin);
+          return;
+        }
+
+        if (event.data.type !== "result" && event.data.type !== "close") {
+          return;
+        }
+
+        window.removeEventListener("message", receivePatient);
+        popup.close();
+        document.getElementById("browse").disabled = false;
+
+        var patientId = String(event.data.data || "").split(",")[0].trim();
+        if (!patientId) {
+          document.getElementById("status").textContent = "No patient was selected. Choose a patient and submit again.";
+          return;
+        }
+
+        signInAs(patientId);
+      }
+
+      window.addEventListener("message", receivePatient);
+    }
+
+    function signInAs(patientId) {
+      document.getElementById("status").textContent = "Starting sign-in…";
+
+      // Look up the chosen name for the status message. 
+      // Sign-in continues even if this optional name lookup fails.
+      fetch("https://r4.smarthealthit.org/Patient/" + encodeURIComponent(patientId))
+        .then(function (response) {
+          return response.ok ? response.json() : null;
+        })
+        .then(function (patient) {
+          if (patient) {
+            document.getElementById("status").textContent =
+              "Signing in as " + formatName(patient) + "…";
+          }
+          authorize(patientId, null);
+        })
+        .catch(function () {
+          authorize(patientId, null);
+        });
+    }
+
+    function authorize(patientId, issuer) {
+      var iss = issuer;
+
+      if (!iss) {
+        // The selected patient ID is placed into the SMART sandbox launch settings.
+        // The 1 in the next line tells the sandbox to skip its short patient dropdown;
+        // The full patient browser has already supplied the patient we want.
+        var launchOptions = [
+          3, patientId, "", "AUTO",
+          1, 0, 0,
+          "", "", "", "", "", "", "",
+          0, 1, ""
+        ];
+
+        iss = "https://launch.smarthealthit.org/v/r4/sim/"
+          + btoa(JSON.stringify(launchOptions))
+              .replace(/=+$/g, "")
+              .replace(/\+/g, "-")
+              .replace(/\//g, "_")
+          + "/fhir";
+      }
 
       FHIR.oauth2.authorize({
         clientId: "my_web_app",
@@ -70,11 +161,36 @@
         redirectUri: "index.html",
         iss: iss
       }).catch(function (error) {
-        document.getElementById("start-sign-in").disabled = false;
-        document.getElementById("heading").textContent = "Could not start sign-in";
-        document.getElementById("error").textContent = error.message || String(error);
+        document.getElementById("browse").disabled = false;
+        showError(error.message || String(error));
       });
-    });
+    }
+
+    function formatName(patient) {
+      var names = Array.isArray(patient.name) ? patient.name : [];
+      var name = names.filter(function (item) {
+        return item.use === "official";
+      })[0] || names[0];
+
+      if (!name) {
+        return "the selected patient";
+      }
+      if (name.text) {
+        return name.text;
+      }
+
+      var given = Array.isArray(name.given) ? name.given.join(" ") : "";
+      var family = name.family || "";
+      return (given + " " + family).trim() || "the selected patient";
+    }
+
+    function showError(message) {
+      document.getElementById("error").textContent = message;
+    }
+
+    function clearError() {
+      document.getElementById("error").textContent = "";
+    }
   </script>
 </body>
 </html>
