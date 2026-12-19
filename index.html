@@ -32,6 +32,7 @@
       <h1>My Health Record</h1>
       <p class="sub" id="welcome-note">Monitor your glucose, manage medications, and track symptoms to stay informed and support your diabetes care with confidence..</p>
       <div id="message" class="notice" hidden role="status"></div>
+      <p id="data-warning" class="notice" hidden role="status"></p>
       <section class="identity" aria-labelledby="patient-name">
         <div class="identity-mark" aria-hidden="true">✓</div>
         <div><div class="small">Confirm you are viewing the right record</div><h2 id="patient-name">Patient</h2><p class="identity-details" id="patient-details"></p></div>
@@ -138,7 +139,8 @@
     }
 
     function loadPatientRecord(client) {
-      currentPatientId = client.patient.id;
+      currentPatientId = client.patient && client.patient.id;
+      if (!currentPatientId) throw new Error("SMART did not provide a patient context.");
       return Promise.all([
         client.patient.read(),
         search(client, "Condition", currentPatientId),
@@ -147,7 +149,10 @@
         search(client, "Immunization", currentPatientId),
         search(client, "Observation", currentPatientId)
       ]).then(function (rows) {
-        record = { patient: rows[0], problems: rows[1], allergies: rows[2], medications: rows[3], immunizations: rows[4], observations: rows[5] };
+        const types = ["Condition", "AllergyIntolerance", "MedicationRequest", "Immunization", "Observation"];
+        const unavailable = types.filter(function (type, index) { return !rows[index + 1].available; });
+        const partial = types.filter(function (type, index) { return rows[index + 1].partial; });
+        record = { patient: rows[0], problems: rows[1].items, allergies: rows[2].items, medications: rows[3].items, immunizations: rows[4].items, observations: rows[5].items, unavailable: unavailable, partial: partial };
         return record;
       });
     }
@@ -155,13 +160,26 @@
     function search(client, resourceType, patientId) {
       const query = resourceType + "?patient=" + encodeURIComponent(patientId) + "&_count=100";
       return client.request(query).then(function (bundle) {
-        return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
-      }).catch(function () { return []; });
+        if (!bundle || bundle.resourceType !== "Bundle") throw new Error("Unexpected search response.");
+        const items = (bundle.entry || []).map(function (entry) { return entry.resource; }).filter(function (item) { return item && item.resourceType === resourceType; });
+        const partial = (bundle.link || []).some(function (link) { return link.relation === "next"; });
+        return { items: items, available: true, partial: partial };
+      }).catch(function () { return { items: [], available: false, partial: false }; });
     }
 
     function showApp(data) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("app").hidden = false;
+      const warning = document.getElementById("data-warning");
+      if (data.unavailable.length || data.partial.length) {
+        warning.hidden = false;
+        warning.textContent = [
+          data.unavailable.length ? "Could not retrieve: " + data.unavailable.join(", ") + "." : "",
+          data.partial.length ? "Only the first page was loaded for: " + data.partial.join(", ") + "." : "",
+          "The summary cannot be shared while record data is incomplete."
+        ].filter(Boolean).join(" ");
+        document.getElementById("share").disabled = true;
+      }
       const patient = data.patient;
       const name = formatName(patient);
       document.getElementById("patient-name").textContent = name;
@@ -169,12 +187,15 @@
       document.getElementById("patient-details").textContent = [patient.birthDate ? "Born " + patient.birthDate : "", patient.gender ? "Gender recorded: " + patient.gender : "", country ? "Country: " + country : ""].filter(Boolean).join(" · ");
       renderGlucose(data.observations);
       renderMedications(data.medications);
+      if (data.unavailable.includes("Observation")) {
+        document.getElementById("glucose-time").textContent = "Record observations could not be retrieved.";
+      }
       renderLocalLogs();
-      fillList("problems", data.problems, function (item) { return codeText(item.code); });
-      fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
-      fillList("ips-medications", data.medications, medicationName);
-      fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
-      fillList("results", data.observations.filter(function (item) { return !isGlucose(item); }), resultLine);
+      fillList("problems", data.problems, function (item) { return codeText(item.code); }, "Condition");
+      fillList("allergies", data.allergies, function (item) { return codeText(item.code); }, "AllergyIntolerance");
+      fillList("ips-medications", data.medications, medicationName, "MedicationRequest");
+      fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); }, "Immunization");
+      fillList("results", data.observations.filter(function (item) { return !isGlucose(item); }), resultLine, "Observation");
     }
 
     function renderGlucose(observations) {
@@ -233,7 +254,11 @@
     function renderMedications(items) {
       const list = document.getElementById("medication-list"); list.textContent = "";
       const active = items.filter(function (item) { return !["stopped", "cancelled", "entered-in-error", "completed"].includes(item.status); });
-      if (!active.length) { list.innerHTML = '<li class="empty">No medication requests were found in this record.</li>'; return; }
+      if (!active.length) {
+        const empty = document.createElement("li"); empty.className = "empty";
+        empty.textContent = record.unavailable.includes("MedicationRequest") ? "Medication requests could not be retrieved." : "No matching medication requests were returned.";
+        list.appendChild(empty); return;
+      }
       active.forEach(function (item) {
         const row = document.createElement("li");
         const text = document.createElement("div");
@@ -279,13 +304,14 @@
     function dosageText(item) { const instructions = item.dosageInstruction || []; return instructions.map(function (instruction) { if (instruction.text) return instruction.text; const dose = instruction.doseAndRate && instruction.doseAndRate[0] && instruction.doseAndRate[0].doseQuantity; return dose ? dose.value + " " + (dose.unit || "") : ""; }).filter(Boolean).join("; "); }
     function codeText(codeable) { if (!codeable) return ""; if (codeable.text) return codeable.text; const coding = (codeable.coding || [])[0]; return coding && (coding.display || coding.code) || ""; }
     function resultLine(item) { const name = codeText(item.code) || "Result"; const quantity = item.valueQuantity; if (quantity && quantity.value != null) return name + ": " + quantity.value + " " + (quantity.unit || ""); return name; }
-    function fillList(id, items, label) { const list = document.getElementById(id); list.textContent = ""; if (!items.length) { const row = document.createElement("li"); row.textContent = "None found in this record."; list.appendChild(row); return; } items.forEach(function (item) { const row = document.createElement("li"); row.textContent = label(item) || "Unnamed"; list.appendChild(row); }); }
+    function fillList(id, items, label, resourceType) { const list = document.getElementById(id); list.textContent = ""; if (!items.length) { const row = document.createElement("li"); row.textContent = record.unavailable.includes(resourceType) ? "This information could not be retrieved." : "No matching records were returned."; list.appendChild(row); return; } items.forEach(function (item) { const row = document.createElement("li"); row.textContent = label(item) || "Unnamed"; list.appendChild(row); }); }
     function showMessage(message, kind) { const box = document.getElementById("message"); box.textContent = message; box.className = "notice " + (kind || ""); box.hidden = false; setTimeout(function () { box.hidden = true; }, 5000); }
 
     // Builds an International Patient Summary, encrypts it in this browser,
     // and uploads the encrypted file to the public SMART Health Link.
     async function createHealthLink(data) {
       const status = document.getElementById("share-status");
+      if (!data || data.unavailable.length || data.partial.length) throw new Error("The record is incomplete. Sign in again before sharing.");
       status.textContent = "Encrypting the summary…";
 
       const jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
@@ -341,16 +367,28 @@
     }
 
     function ipsBundle(data) {
-      const patient = data.patient;
-      const patientEntry = entry(patient);
+      const patientEntry = entry(data.patient);
       const problems = data.problems.map(entry);
       const allergies = data.allergies.map(entry);
       const medications = data.medications.map(entry);
       const immunizations = data.immunizations.map(entry);
       const results = data.observations.map(entry);
+      const author = entry({
+        resourceType: "Device", id: "careloop", type: { text: "CareLoop demo software" }
+      });
       const entries = [patientEntry].concat(
-        problems, allergies, medications, immunizations, results
+        problems, allergies, medications, immunizations, results, [author]
       );
+
+      // Connect references within this document to the entries we included.
+      const references = {};
+      entries.forEach(function (item) {
+        const resource = item.resource;
+        if (resource.id) references[resource.resourceType + "/" + resource.id] = item.fullUrl;
+      });
+      entries.forEach(function (item) {
+        replaceReferences(item.resource, references);
+      });
 
       const composition = {
         resourceType: "Composition",
@@ -359,13 +397,13 @@
         subject: { reference: patientEntry.fullUrl },
         date: new Date().toISOString(),
         title: "International Patient Summary",
-        author: [{ display: "CareLoop" }],
+        author: [{ reference: author.fullUrl, display: "CareLoop" }],
         section: [
-          section("Problems", "11450-4", problems),
-          section("Allergies and intolerances", "48765-2", allergies),
-          section("Medications", "10160-0", medications),
-          section("Immunizations", "11369-6", immunizations),
-          section("Results", "30954-2", results)
+          section("Problems", "11450-4", problems, function (r) { return codeText(r.code); }),
+          section("Allergies and intolerances", "48765-2", allergies, function (r) { return codeText(r.code); }),
+          section("Medications", "10160-0", medications, medicationName),
+          section("Immunizations", "11369-6", immunizations, function (r) { return codeText(r.vaccineCode); }),
+          section("Results", "30954-2", results, resultLine)
         ]
       };
 
@@ -373,28 +411,55 @@
       return {
         resourceType: "Bundle",
         type: "document",
+        identifier: { system: "urn:ietf:rfc:3986", value: "urn:uuid:" + crypto.randomUUID() },
         timestamp: new Date().toISOString(),
         entry: entries
       };
     }
 
     function entry(resource) {
-      if (!resource.id) {
-        resource.id = crypto.randomUUID();
-      }
-      return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
+      return { fullUrl: "urn:uuid:" + crypto.randomUUID(), resource: JSON.parse(JSON.stringify(resource)) };
     }
 
-    function section(title, code, sectionEntries) {
-      const result = { title: title, code: loinc(code, title) };
+    function replaceReferences(value, references) {
+      if (!value || typeof value !== "object") return;
+      Object.keys(value).forEach(function (key) {
+        if (key === "reference" && typeof value[key] === "string" && references[value[key]]) {
+          value[key] = references[value[key]];
+        } else {
+          replaceReferences(value[key], references);
+        }
+      });
+    }
+
+    function section(title, code, sectionEntries, label) {
+      const lines = sectionEntries.map(function (item) {
+        return escapeXml(label(item.resource) || "Record item");
+      });
+      const content = lines.length
+        ? "<ul>" + lines.map(function (line) { return "<li>" + line + "</li>"; }).join("") + "</ul>"
+        : "<p>No matching records were returned.</p>";
+      const result = {
+        title: title,
+        code: loinc(code, title),
+        text: { status: "generated", div: '<div xmlns="http://www.w3.org/1999/xhtml">' + content + "</div>" }
+      };
       if (sectionEntries.length) {
         result.entry = sectionEntries.map(function (item) {
           return { reference: item.fullUrl };
         });
       } else {
-        result.emptyReason = { text: "No information available" };
+        result.emptyReason = {
+          coding: [{ system: "http://terminology.hl7.org/CodeSystem/list-empty-reason", code: "unavailable" }],
+          text: "No matching records were returned."
+        };
       }
       return result;
+    }
+
+    function escapeXml(value) {
+      return String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
     }
 
     function loinc(code, display) {
@@ -432,4 +497,5 @@
 </body>
 </html>
 ```
+
   
