@@ -1,86 +1,74 @@
 # CareLoop | Diabetes Focused Health Management App
 
-[Beginner code guide](CareLoop-Code-Guide.md)
+**App starting page** — [Open CareLoop](https://momof2gumbas-coder.github.io/CareLoop1.0/launch.html)  
+**Source code** — [CareLoop1.0 on GitHub](https://github.com/momof2gumbas-coder/CareLoop1.0)  
+**Code walkthrough** — [Beginner code guide](CareLoop-Code-Guide.md)
 
-## 🌟 Highlights
+CareLoop is a learning prototype for patients managing diabetes. It brings glucose readings, medication information, and symptom notes together and demonstrates sharing a patient summary. It uses synthetic records from the SMART Health IT R4 sandbox.
 
-- Review glucose observations and a simple trend from a synthetic patient record.
-- Record manual glucose readings, medication dose notes, and symptoms in the browser.
-- View an International Patient Summary (IPS) assembled from available FHIR data.
-- Create a SMART Health Link and QR code to share an encrypted summary.
-- Choose a sample patient from the full SMART patient browser.
-- Explore a CareLoop design with ocean-blue and green colors and a lime infinity emblem.
+## Launch instructions
 
-## ℹ️ Overview
+1. Open the [CareLoop starting page](https://momof2gumbas-coder.github.io/CareLoop1.0/launch.html) in a browser with internet access.
+2. Use the SMART Health IT R4 **patient standalone** flow. No separate launcher, account password, or configuration entry is needed for the sample picker.
+3. Select **Browse sample patients**. Allow pop-ups if the patient browser does not open.
+4. Choose a synthetic patient in the SMART browser and submit the selection. Complete any sign-in or approval screen that SMART shows.
+5. Look for **My Health Record** and the patient identity box. The glucose, medication, and symptom sections should appear. Available data varies by patient.
+6. To try a feature even if the record has no glucose readings, enter a synthetic value such as 100 mg/dL and select **Save reading**. The reading appears with a **Manual entry** source and stays in this browser.
+7. To try sharing, expand **My International Patient Summary**, select **Create SMART Health Link**, and open the resulting link or scan the QR code with a compatible viewer. The external demo service must be available.
 
-CareLoop is a learning prototype for a diabetes focused health management app. It focuses on glucose monitoring, medication management, and symptom tracking. It also demonstrates how a patient-facing app can use SMART on FHIR to read health information from the SMART Health IT R4 sandbox.
+## Requirement 1 — Working app and purpose
 
-The project is being developed by an allied health professional with 15 years of experience who is learning to code. The goal is to connect real care needs with a first version that is simple to demonstrate and improve.
+CareLoop is intended for patients who want a simple view of glucose and medication information and a place to note symptoms. Compared with the SMART Patient App starter, this version adds a focused dashboard, a glucose trend, manual glucose entry, local dose and symptom notes, a patient identity box, and the CareLoop visual design. It retains the patient summary and Health Link workflow.
 
-New to the code? Start with the [CareLoop beginner code guide](CareLoop-Code-Guide.md).
+## Requirement 2 — FHIR retrieval and use
 
-### ✍️ Author
+After authorization, `loadPatientRecord` in `index.html` uses the patient context from the SMART client. The patient ID connects the following requests to the selected record.
 
-CareLoop is created by [momof2gumbas-coder](https://github.com/momof2gumbas-coder), an allied health professional and beginning coder.
+| Resource | Example request | How CareLoop uses it |
+| --- | --- | --- |
+| Patient | `GET Patient/{id}` | Shows the name and available identity details. |
+| Condition | `GET Condition?patient={id}` | Lists health conditions in the summary. |
+| AllergyIntolerance | `GET AllergyIntolerance?patient={id}` | Lists returned allergy and intolerance records. |
+| MedicationRequest | `GET MedicationRequest?patient={id}` | Shows medication requests and available dose instructions. |
+| Immunization | `GET Immunization?patient={id}` | Lists immunization records in the summary. |
+| Observation | `GET Observation?patient={id}` | Identifies glucose readings for the chart and lists other results. |
 
-## 🚀 Usage
+The `search` function adds `_count=100` to searches. The app displays the returned page and warns if the server indicates more pages. The SMART client sends the authorized requests.
 
-1. Open the published site at `/launch.html`.
-2. Select **Browse sample patients**. If no new window appears, allow pop-ups for the site.
-3. In the SMART patient-browser window, choose a synthetic sample patient and submit the selection.
-4. Complete any SMART sign-in step shown. CareLoop returns to `index.html` and loads the information that the sample record makes available.
-5. Review the glucose, medication, and symptom areas. Expand the International Patient Summary section to create a SMART Health Link.
+## Requirement 3 — SMART workflow and settings
 
-The sample-patient browser and any authorization pages are hosted by SMART Health IT, so their branding is controlled by SMART. Creating a Health Link does not automatically send it to a clinician; the patient chooses whether to share it.
+- **Launch type** — Patient standalone. The user opens `launch.html`, selects a sample patient, and the page builds a SMART Health IT R4 simulator issuer URL for that patient.
+- **FHIR server / iss** — `https://launch.smarthealthit.org/v/r4/sim/{encoded-options}/fhir`. The encoded options include the selected patient ID. `launch.html` also accepts an `iss` supplied in the URL for a SMART launcher.
+- **Client ID** — `my_web_app` identifies the public sandbox client. It is a public identifier, not a password or access token.
+- **Redirect URI** — `index.html`, resolved relative to `launch.html`. For the published site this is `https://momof2gumbas-coder.github.io/CareLoop1.0/index.html`. A registered deployment must use the exact redirect URI allowed by its authorization server.
+- **Scopes** — `launch/patient` requests patient context. `openid` and `fhirUser` request identity information. `patient/Patient.read`, `patient/AllergyIntolerance.read`, `patient/Condition.read`, `patient/MedicationRequest.read`, `patient/Immunization.read`, and `patient/Observation.read` request read access to the respective resource types. The server decides what access to grant.
 
-## ⬇️ Installation and publishing
+`FHIR.oauth2.authorize()` in `launch.html` uses the issuer to discover the SMART authorization configuration and redirects the browser to authorize. The server returns an authorization code and state to `index.html`. `FHIR.oauth2.ready()` completes the exchange for an access token when needed and returns the client used for FHIR requests. The JavaScript client uses PKCE when supported by default. The selected patient ID is available through `client.patient.id`. CareLoop uses the `fhirclient` JavaScript library for these steps.
 
-CareLoop is a static website, so there is no software package to install. You need a modern browser and an internet connection. SMART sign-in requires the app to be hosted; opening the HTML files directly from your computer may not work.
+## Requirement 4 — Accurate and understandable information
 
-### Publish with GitHub Pages
+The dashboard labels the source and time of a glucose reading and shows a trend for readings with the same unit. Glucose matching currently relies on the word “glucose” in the observation text or coding display. It can miss other codes. Missing fields and empty searches do not establish that a patient has no conditions or allergies. If a search fails, the page identifies the unavailable resource. If a search has more pages, it identifies the partial result. Sharing is disabled when a search is unavailable or partial.
 
-1. Put `index.html`, `launch.html`, `health.html`, and `.nojekyll` in the top level of your GitHub repository.
-2. In GitHub, open **Settings → Pages**.
-3. Under **Build and deployment**, choose **Deploy from a branch**.
-4. Select the `main` branch and `/ (root)`, then save.
-5. After GitHub Pages finishes publishing, open your site address followed by `/launch.html`.
+## Requirement 5 — Responsible development
 
-The page loads the SMART FHIR client and other browser libraries from public CDNs, so it needs internet access.
+**Use synthetic sandbox data only. Do not enter real patient information.** The prototype requests read access. Manual readings, dose notes, and symptom notes stay in browser local storage and do not update a medical record. The app has no clinical alerts, device connection, or clinician messaging.
 
-## 🧾 What the app reads and creates
+The public client ID is in the source. Passwords, access tokens, management tokens, and private keys must never be committed or shown in recordings. The SMART library manages authorization state in the browser. Sign out clears session storage, while local notes remain in the browser. The Health Link contains its decryption key, so treat the full link and QR code as private.
 
-After SMART sign-in, the app requests read access to selected FHIR resources: Patient, Condition, AllergyIntolerance, MedicationRequest, Immunization, and Observation. The resources available depend on the selected sandbox patient.
+## Requirement 6 — Kill the Clipboard
 
-For a SMART Health Link, CareLoop organizes available record information into an IPS document Bundle, encrypts it in the browser, and uploads the encrypted file to a public demo hosting service. It then displays a link and QR code. The key needed to open the summary is part of the link, so keep the complete link private. Manual readings and other local notes are not included in the IPS or Health Link.
+CareLoop is patient facing. In **My International Patient Summary**, the app organizes available FHIR information into a document Bundle, encrypts it in the browser, and uploads the encrypted file to a public demo hosting service. It creates a SMART Health Link and QR code for a compatible viewer to retrieve and decrypt the summary. A patient can choose to share this with a care team to reduce repeated entry of information. Local glucose, dose, and symptom notes are excluded. Sharing is a demonstration and depends on the external services; it does not send information directly to a clinician.
 
-## ⚠️ Prototype limitations and privacy
+The QR code contains the viewer link and its decryption key. The hosted file contains the encrypted summary. A receiving system would need its own import and clinical review workflow. CareLoop does not import data into an electronic health record or reconcile medications and allergies. The document is an IPS-style demonstration and has not been validated for full IPS conformance.
 
-**Use synthetic sandbox records only. Do not enter real patient information. CareLoop is for learning and demonstration, not clinical use.**
+The [HL7 SMART Health Links specification](https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html) explains the sharing format. The demonstration does not configure a passcode or expiration.
 
-- Manual glucose readings, medication dose notes, and symptom notes are stored in the current browser. They are not sent to a medical record or shared with a clinician.
-- The app currently requests read access. Sending a manual reading to a medical record would require a compatible health system, write permission, and additional safeguards.
-- A sample patient may not have glucose observations or active medication requests. An empty state means CareLoop did not find matching data in that record; it does not establish that the patient has none.
-- Glucose matching currently looks for “glucose” in the observation's display text. Health systems may use other coding labels, so some valid readings could be missed.
-- The app does not connect to Dexcom, send medication reminders or medical alerts, update prescriptions, or provide clinician messaging.
-- The public demo hosting service and external SMART services must be available for the corresponding features to work.
+## Project files and setup
 
-## 📂 Project files
+The app uses `index.html`, `launch.html`, `health.html`, and `.nojekyll` at the repository root. The code guide provides a longer walkthrough. To publish, open **Settings → Pages**, choose **Deploy from a branch**, select `main` and `/ (root)`, and save. Open the Pages address shown by GitHub and append `/launch.html`.
 
-| File | Purpose |
-| --- | --- |
-| `index.html` | Dashboard, FHIR record reader, glucose/medication/symptom features, IPS, and SMART Health Link creation. |
-| `launch.html` | CareLoop sign-in page and full SMART sample-patient selection flow. |
-| `health.html` | Simple GitHub Pages hosting check. |
-| `.nojekyll` | Tells GitHub Pages to publish the files as-is. |
-| `CareLoop-Code-Guide.md` | Beginner walkthrough of the app's code and the changes from the original pages. |
+## Further development
 
-## 🔭 Future ideas
+Blood pressure, hydration, nutrition, activity, goals, care team, appointments, messaging, time in range, and device monitoring are future ideas. The current prototype has no write access to a medical record.
 
-Later versions may explore blood-pressure monitoring, water intake, meal planning, exercise, goals, a care-team directory, appointment reminders, clinician messaging, time-in-range analytics, and device monitoring. These are planned ideas, not features in this first version.
-
-## 💭 Feedback and contributing
-
-This is a beginner learning project. Suggestions and bug reports are welcome through the repository's [Issues](https://github.com/momof2gumbas-coder/FHIR12345/issues) page. Do not include real patient information in an issue, screenshot, or example.
-
-## 📚 Background
 
