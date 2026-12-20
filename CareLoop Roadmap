@@ -1,0 +1,39 @@
+# CareLoop Roadmap
+
+CareLoop is a personal health management app with diabetes care as its first focus. These phases describe proposed work. Priorities may change as the app is tested with patients and care teams.
+
+## Phase 1 — Current prototype
+
+- **Glucose monitoring** — View available glucose readings and add a manual reading in the browser.
+- **Medication management** — Review available dosage instructions, add local medications, log doses taken, and save prescribed sliding-scale instructions locally.
+- **Prescribed insulin instructions** — Display the instructions returned in the medication request and distinguish them from local copies. CareLoop does not author prescriptions or calculate insulin doses.
+- **In-app reminders** — Set daily medication reminder times while the page is open.
+- **Prototype warnings** — Compare recent glucose readings with entered limits, flag possible exact recorded-allergy matches, and review repeat local dose entries.
+- **Symptom tracking** — Record symptoms, severity, and optional notes in the browser.
+- **Patient summary** — Review available sandbox information and create a demonstration SMART Health Link and QR code.
+
+The prototype uses synthetic SMART sandbox data. Local entries do not update a medical record or appear in the shared summary. The summary is an IPS-style demonstration and has not been validated for full IPS conformance.
+
+### Safety and reliability follow-up
+
+Test time zones, suspended browsers, duplicate reminders, and missed reminders. Background notifications, comprehensive interaction checking, and validated clinical alerts require separate design and safety review. The current warnings can miss risks and are not suitable for clinical reliance.
+
+## Phase 2 — Health tracking
+
+- **Blood pressure monitoring** — Record systolic and diastolic readings with dates and units.
+- **Water intake tracking** — Log fluid amounts and review daily totals.
+- **Meal and nutrition planning** — Record meals and relevant nutrition details.
+- **Exercise and activity tracking** — Log activities and duration.
+- **Time in Range analytics** — Calculate and explain time in a defined glucose range when enough appropriate data is available.
+
+## Phase 3 — Care coordination
+
+- **Goal dashboard** — Set and review personal health goals.
+- **Care team directory** — Keep contact information for care team members.
+- **Appointment reminders** — Help users remember upcoming visits.
+- **Clinician messaging** — Explore secure communication with participating care teams.
+- **Device monitoring** — Explore connections to supported devices and clearly label the source of readings.
+
+## Before expanding beyond the sandbox
+
+Evaluate privacy, security, accessibility, data accuracy, and clinical safety. Any integration with real health records or devices will require appropriate authorization, consent, and testing. Review the sharing workflow and validate interoperability before using it with real patient information.
