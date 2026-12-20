@@ -15,11 +15,31 @@
     .identity{display:flex;align-items:center;gap:14px;background:#e8f4f7;border:1px solid #c7e3e8;border-radius:15px;padding:15px 18px;margin:14px 0 8px}.identity-mark{width:45px;height:45px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--green);color:white;font-size:20px;font-weight:700}.identity h2{font-size:21px;line-height:1.25;margin:1px 0 3px}.identity-details{margin:0;color:#506b61;font-size:12px}.identity-instruction{margin:0 0 18px;color:#536b62;font-size:12px}.share-link{width:100%;min-height:64px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#f8fbfb;color:var(--ink);font:12px/1.4 monospace;overflow-wrap:anywhere}#qr{display:none;margin:12px 0}#qr img,#qr canvas{max-width:100%;height:auto}
     @media(max-width:700px){main{padding:18px 13px 30px}.grid{grid-template-columns:1fr}.glucose-card{grid-column:auto}.reading{font-size:47px}.who{display:none}.card{padding:16px}.top{margin-bottom:20px}}
   </style>
+  <style>
+    .log-list li.medication-item{display:block;padding:13px 0}
+    .medication-item .detail{margin-top:3px}
+    .medication-item .detail,.medication-item .local-plan{white-space:pre-line;overflow-wrap:anywhere}
+    .medication-item .local-plan{font-size:12px;color:var(--muted)}
+    .dose-panel{margin-top:9px;font-size:13px}
+    .dose-panel summary{cursor:pointer;font-weight:650;color:var(--ocean)}
+    .dose-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+    .dose-form label{display:grid;gap:3px;font-size:12px;font-weight:600}
+    .dose-form input,.dose-form select,.dose-form textarea{width:100%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink)}
+    .dose-form .wide{grid-column:1/-1}
+    .dose-form button{justify-self:start}
+    .dose-form [hidden]{display:none}
+    .dose-history{padding-left:18px;margin:8px 0;color:var(--muted);font-size:12px}
+    .alert-box{padding:10px 12px;border:1px solid #e8ce9b;background:#fff5e4;color:#714a0d;border-radius:9px;margin:9px 0;font-size:13px}
+    .alert-box[hidden]{display:none}
+    .alert-box strong{display:block}
+    .reminder-list{margin:6px 0;padding-left:20px}
+    .reminder-list button{margin-left:8px}
+  </style>
 </head>
 <body>
   <main>
     <section id="signed-out" class="signed-out" hidden>
-      <div class="brand"><div class="logo" aria-hidden="true">∞</div><div><strong>CareLoop</strong><small>First version · SMART sandbox</small></div></div>
+      <div class="brand"><div class="logo" aria-hidden="true">∞</div><div><strong>CareLoop</strong><small>SMART sandbox</small></div></div>
       <h1 style="margin-top:18px">Your health, in one place</h1>
       <p class="sub">Sign in to load your sandbox patient record. You can then view glucose readings and medications, and keep local symptom and dose notes.</p>
       <a class="primary" href="./launch.html">Sign in to the SMART sandbox</a>
@@ -30,14 +50,18 @@
         <div class="brand"><div class="logo" aria-hidden="true">∞</div><div><strong>CareLoop</strong><small>Glucose · medication · symptoms</small></div></div>
       </header>
       <h1>My Health Record</h1>
-      <p class="sub" id="welcome-note">Monitor your glucose, manage medications, and track symptoms to stay informed and support your diabetes care with confidence..</p>
+      <p class="sub" id="welcome-note">Monitor your glucose, review medications, and track symptoms to support your diabetes care.</p>
       <div id="message" class="notice" hidden role="status"></div>
       <p id="data-warning" class="notice" hidden role="status"></p>
+      <section id="reminder-alerts" class="alert-box" hidden aria-live="polite">
+        <strong>Medication reminders</strong>
+        <ul id="reminder-list" class="reminder-list"></ul>
+      </section>
       <section class="identity" aria-labelledby="patient-name">
         <div class="identity-mark" aria-hidden="true">✓</div>
         <div><div class="small">Confirm you are viewing the right record</div><h2 id="patient-name">Patient</h2><p class="identity-details" id="patient-details"></p></div>
       </section>
-      <p class="identity-instruction">Review your personal information below to make sure it is accurate. This first version is read-only and cannot edit the medical record. Contact your health care provider to request changes and keep your care team informed of updates.</p>
+      <p class="identity-instruction">Check that this is the correct record. To request changes to the medical record, contact your health care provider.</p>
 
       <div class="grid">
         <section class="card glucose-card" aria-labelledby="glucose-heading">
@@ -51,11 +75,36 @@
             <button class="primary" type="submit">Save reading</button>
           </form>
           <div class="small" style="margin-top:7px">Manual entries are saved only in this browser and are not sent to your medical record.</div>
+          <div id="glucose-alert" class="alert-box" hidden role="status"></div>
+          <details class="dose-panel">
+            <summary>Glucose alert settings</summary>
+            <p class="small">Optional reminders for recent readings outside limits agreed with your care team. This prototype does not monitor glucose continuously.</p>
+            <form id="glucose-alert-form" class="dose-form">
+              <label>Lower limit<input id="alert-low" type="number" min="0.01" step="any" required></label>
+              <label>Upper limit<input id="alert-high" type="number" min="0.01" step="any" required></label>
+              <label>Unit<select id="alert-unit"><option>mg/dL</option><option>mmol/L</option></select></label>
+              <button class="primary" type="submit">Enable limits</button>
+            </form>
+            <button id="disable-glucose-alert" class="secondary" type="button">Turn off glucose alerts</button>
+            <p id="glucose-settings-status" class="small" role="status"></p>
+            <p id="glucose-check-status" class="small"></p>
+          </details>
         </section>
 
         <section class="card" aria-labelledby="med-heading">
-          <div class="cardhead"><div><h2 id="med-heading">Medication</h2><span class="small">From your patient record</span></div></div>
+          <div class="cardhead"><div><h2 id="med-heading">Medication</h2><span class="small">Patient record and local entries</span></div></div>
           <ul class="log-list" id="medication-list"><li class="empty">Loading medications…</li></ul>
+          <details class="dose-panel">
+            <summary>Add a medication locally</summary>
+            <form id="manual-med-form" class="dose-form">
+              <label class="wide">Medication name<input id="manual-med-name" required maxlength="120"></label>
+              <label class="wide">Prescribed dosage and instructions<input id="manual-med-dose" required maxlength="300" placeholder="Enter the prescribed instructions"></label>
+              <button class="primary" type="submit">Save medication</button>
+            </form>
+          </details>
+          <p class="small">Local medications, instructions, and dose logs stay in this browser and do not update the medical record.</p>
+          <p class="small">Warnings check only exact recorded allergy matches and prior local dose logs. They can miss risks and do not check drug interactions.</p>
+          <p class="small">For insulin prescribed on a sliding scale, review the full instructions from your prescriber. If the scale is missing or unclear, contact your prescriber before using it.</p>
         </section>
 
         <section class="card" aria-labelledby="symptom-heading">
@@ -72,12 +121,6 @@
         </section>
       </div>
 
-      <details class="details">
-        <summary>Planned for a later version</summary>
-        <p class="small">These features are part of the longer-term app plan, but are not included in this first version.</p>
-        <ul><li>Blood pressure monitoring</li><li>Water intake</li><li>Meals and nutrition planning</li><li>Exercise and activity tracking</li><li>Goals dashboard</li><li>Care team directory</li><li>Appointment reminders</li><li>Clinician messaging</li><li>Time in range analytics</li><li>Device monitoring</li></ul>
-      </details>
-
       <details class="details" id="ips-summary">
         <summary>My International Patient Summary</summary>
         <p class="small">A portable view of the health information available in this sandbox record.</p>
@@ -91,6 +134,7 @@
         <p><button id="share" class="primary" type="button">Create SMART Health Link</button></p>
         <p id="share-status" class="small" role="status"></p>
         <textarea id="share-link" class="share-link" hidden readonly aria-label="SMART Health Link"></textarea>
+        <p><a id="open-link" hidden target="_blank" rel="noopener noreferrer">Open summary viewer</a></p>
         <p><button id="copy-link" class="secondary" type="button" hidden>Copy health link</button></p>
         <div id="qr" aria-label="QR code for the SMART Health Link"></div>
       </details>
@@ -102,8 +146,6 @@
   </main>
 
   <script>
-    // This page keeps the SMART sign-in and FHIR reading approach from the index.html.
-    // Dose confirmations, manual readings, and symptom notes stay in this browser only.
     const params = new URLSearchParams(location.search);
     const returnedFromSignIn = params.has("code") || params.has("state") || params.has("error");
     let currentPatientId = "";
@@ -116,15 +158,23 @@
     });
 
     document.getElementById("share").addEventListener("click", function () {
+      const button = document.getElementById("share");
+      button.disabled = true;
       createHealthLink(record).catch(function (error) {
         document.getElementById("share-status").textContent =
           error.message || String(error);
+      }).finally(function () {
+        button.disabled = !record || !!(record.unavailable.length || record.partial.length);
       });
     });
 
     document.getElementById("copy-link").addEventListener("click", function () {
       const box = document.getElementById("share-link");
       box.select();
+      if (!navigator.clipboard) {
+        document.getElementById("share-status").textContent = "Select the link above and copy it.";
+        return;
+      }
       navigator.clipboard.writeText(box.value).then(function () {
         document.getElementById("share-status").textContent = "Link copied.";
       }).catch(function () {
@@ -157,14 +207,35 @@
       });
     }
 
-    function search(client, resourceType, patientId) {
+    async function search(client, resourceType, patientId) {
       const query = resourceType + "?patient=" + encodeURIComponent(patientId) + "&_count=100";
-      return client.request(query).then(function (bundle) {
-        if (!bundle || bundle.resourceType !== "Bundle") throw new Error("Unexpected search response.");
-        const items = (bundle.entry || []).map(function (entry) { return entry.resource; }).filter(function (item) { return item && item.resourceType === resourceType; });
-        const partial = (bundle.link || []).some(function (link) { return link.relation === "next"; });
-        return { items: items, available: true, partial: partial };
-      }).catch(function () { return { items: [], available: false, partial: false }; });
+      const items = [];
+      const visited = new Set();
+      let request = query;
+      let loaded = false;
+      try {
+        for (let page = 0; page < 10; page++) {
+          const bundle = await client.request(request);
+          if (!bundle || bundle.resourceType !== "Bundle") throw new Error("Unexpected search response.");
+          loaded = true;
+          (bundle.entry || []).forEach(function (entry) {
+            if (entry.resource && entry.resource.resourceType === resourceType) items.push(entry.resource);
+          });
+          const next = (bundle.link || []).find(function (link) { return link.relation === "next"; });
+          if (!next) return { items: items, available: true, partial: false };
+          const base = client.state && client.state.serverUrl;
+          if (!base || !next.url) break;
+          const nextUrl = new URL(next.url, new URL(request, base.replace(/\/?$/, "/")));
+          const server = new URL(base);
+          const serverPath = server.pathname.replace(/\/$/, "") + "/";
+          if (nextUrl.origin !== server.origin || !nextUrl.pathname.startsWith(serverPath) || visited.has(nextUrl.href)) break;
+          visited.add(nextUrl.href);
+          request = nextUrl.href;
+        }
+      } catch (error) {
+        return { items: items, available: loaded, partial: loaded };
+      }
+      return { items: items, available: true, partial: true };
     }
 
     function showApp(data) {
@@ -175,25 +246,30 @@
         warning.hidden = false;
         warning.textContent = [
           data.unavailable.length ? "Could not retrieve: " + data.unavailable.join(", ") + "." : "",
-          data.partial.length ? "Only the first page was loaded for: " + data.partial.join(", ") + "." : "",
+          data.partial.length ? "Some pages could not be loaded for: " + data.partial.join(", ") + "." : "",
           "The summary cannot be shared while record data is incomplete."
         ].filter(Boolean).join(" ");
         document.getElementById("share").disabled = true;
+        document.getElementById("share-status").textContent = "Sharing is unavailable until all record sections load completely. Try another sample patient or sign in again.";
       }
       const patient = data.patient;
       const name = formatName(patient);
       document.getElementById("patient-name").textContent = name;
       const country = (patient.address || []).map(function (address) { return address.country; }).filter(Boolean)[0] || "";
       document.getElementById("patient-details").textContent = [patient.birthDate ? "Born " + patient.birthDate : "", patient.gender ? "Gender recorded: " + patient.gender : "", country ? "Country: " + country : ""].filter(Boolean).join(" · ");
+      loadAlertSettings();
       renderGlucose(data.observations);
       renderMedications(data.medications);
       if (data.unavailable.includes("Observation")) {
         document.getElementById("glucose-time").textContent = "Record observations could not be retrieved.";
       }
       renderLocalLogs();
+      checkReminders();
       fillList("problems", data.problems, function (item) { return codeText(item.code); }, "Condition");
       fillList("allergies", data.allergies, function (item) { return codeText(item.code); }, "AllergyIntolerance");
-      fillList("ips-medications", data.medications, medicationName, "MedicationRequest");
+      fillList("ips-medications", data.medications, function (item) {
+        return medicationName(item) + (dosageText(item) ? " · " + dosageText(item) : "");
+      }, "MedicationRequest");
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); }, "Immunization");
       fillList("results", data.observations.filter(function (item) { return !isGlucose(item); }), resultLine, "Observation");
     }
@@ -206,6 +282,8 @@
       const local = getLocal("glucose");
       const readings = remote.concat(local).sort(function (a, b) { return new Date(a.time).getTime() - new Date(b.time).getTime(); });
       const latest = readings[readings.length - 1];
+      latestAlertReading = latest || null;
+      checkGlucoseAlert();
       if (!latest) {
         document.getElementById("glucose-value").textContent = "—";
         document.getElementById("glucose-unit").textContent = "";
@@ -228,6 +306,53 @@
         trend.textContent = Math.abs(difference) < 1 ? "→ Steady" : difference > 0 ? "↑ Rising" : "↓ Falling";
       }
       drawChart(sameUnit.slice(-12));
+    }
+
+    let latestAlertReading = null;
+    function loadAlertSettings() {
+      const settings = getLocal("glucose-alert-settings")[0];
+      if (settings) {
+        document.getElementById("alert-low").value = settings.low;
+        document.getElementById("alert-high").value = settings.high;
+        document.getElementById("alert-unit").value = settings.unit;
+      }
+      document.getElementById("glucose-settings-status").textContent = settings
+        ? "Limits enabled: " + settings.low + " to " + settings.high + " " + settings.unit + "."
+        : "Glucose limits are off.";
+    }
+    document.getElementById("glucose-alert-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      const low = Number(document.getElementById("alert-low").value);
+      const high = Number(document.getElementById("alert-high").value);
+      if (!Number.isFinite(low) || !Number.isFinite(high) || low <= 0 || high <= low) {
+        document.getElementById("glucose-settings-status").textContent = "Enter a positive lower limit and a higher upper limit.";
+        return;
+      }
+      saveLocal("glucose-alert-settings", [{ low: low, high: high, unit: document.getElementById("alert-unit").value }]);
+      loadAlertSettings(); checkGlucoseAlert();
+    });
+    document.getElementById("disable-glucose-alert").addEventListener("click", function () {
+      saveLocal("glucose-alert-settings", []); loadAlertSettings(); checkGlucoseAlert();
+    });
+    function checkGlucoseAlert() {
+      const box = document.getElementById("glucose-alert");
+      box.hidden = true; box.textContent = "";
+      const status = document.getElementById("glucose-check-status");
+      status.textContent = "";
+      const settings = getLocal("glucose-alert-settings")[0];
+      const reading = latestAlertReading;
+      if (!settings) return;
+      if (!reading || !reading.time) { status.textContent = "No timestamped reading is available to check."; return; }
+      if (reading.unit !== settings.unit) { status.textContent = "The latest reading uses a different unit. Limits were not checked."; return; }
+      const age = Date.now() - new Date(reading.time).getTime();
+      if (!Number.isFinite(age) || age < 0 || age > 15 * 60 * 1000) { status.textContent = "The latest reading is not recent enough to check."; return; }
+      const value = Number(reading.value);
+      if (!Number.isFinite(value)) return;
+      status.textContent = "Checked the latest recent reading against your entered limits.";
+      const direction = value <= settings.low ? "at or below your lower limit" : value >= settings.high ? "at or above your upper limit" : "";
+      if (!direction) return;
+      box.textContent = "Glucose " + value + " " + reading.unit + " is " + direction + ". Follow your care team's plan. If you have severe symptoms, seek emergency help.";
+      box.hidden = false;
     }
 
     function isGlucose(item) {
@@ -253,7 +378,10 @@
 
     function renderMedications(items) {
       const list = document.getElementById("medication-list"); list.textContent = "";
-      const active = items.filter(function (item) { return !["stopped", "cancelled", "entered-in-error", "completed"].includes(item.status); });
+      const local = getLocal("medications").map(function (entry) {
+        return { id: entry.id, _local: true, medicationCodeableConcept: { text: entry.name }, dosageInstruction: [{ text: entry.dose }] };
+      });
+      const active = items.filter(function (item) { return !["stopped", "cancelled", "entered-in-error", "completed"].includes(item.status); }).concat(local);
       if (!active.length) {
         const empty = document.createElement("li"); empty.className = "empty";
         empty.textContent = record.unavailable.includes("MedicationRequest") ? "Medication requests could not be retrieved." : "No matching medication requests were returned.";
@@ -261,18 +389,212 @@
       }
       active.forEach(function (item) {
         const row = document.createElement("li");
+        row.className = "medication-item";
         const text = document.createElement("div");
         const title = document.createElement("strong"); title.textContent = medicationName(item);
-        const detail = document.createElement("span"); detail.className = "detail"; detail.textContent = dosageText(item) || item.status || "Medication request";
+        const detail = document.createElement("span"); detail.className = "detail";
+        detail.textContent = (item._local ? "Locally entered instructions: " : "Instructions from medication request: ") + (dosageText(item) || "No dosage instructions recorded");
         text.append(title, detail); row.appendChild(text);
-        const key = "med-" + (item.id || medicationName(item));
-        const button = document.createElement("button"); button.className = "secondary";
-        const taken = getLocal("taken").some(function (entry) { return entry.key === key && isToday(entry.time); });
-        button.textContent = taken ? "Logged today" : "Log dose"; button.disabled = taken;
-        button.addEventListener("click", function () { const logs = getLocal("taken"); logs.push({ key: key, name: medicationName(item), time: new Date().toISOString() }); saveLocal("taken", logs); renderMedications(items); });
-        row.appendChild(button); list.appendChild(row);
+        if (!item._local && (item.requester?.display || item.authoredOn)) {
+          const source = document.createElement("span"); source.className = "detail";
+          source.textContent = [item.requester?.display ? "Requester: " + item.requester.display : "", item.authoredOn ? "Order date: " + item.authoredOn : ""].filter(Boolean).join(" · ");
+          text.appendChild(source);
+        }
+        const planKey = "med-" + (item.id || medicationName(item));
+        const localPlan = getLocal("plans").find(function (entry) { return entry.key === planKey; });
+        if (localPlan) {
+          const copy = document.createElement("p"); copy.className = "local-plan";
+          copy.textContent = "Local copy of sliding-scale instructions (unverified): " + localPlan.text;
+          row.appendChild(copy);
+        }
+        if (possibleAllergyMatch(item)) {
+          const warning = document.createElement("div"); warning.className = "alert-box";
+          warning.textContent = "Possible match to a recorded allergy. Check with your clinician or pharmacist before taking this medication.";
+          row.appendChild(warning);
+        }
+        row.appendChild(medicationPanel(item, items));
+        if (item._local) {
+          const remove = document.createElement("button"); remove.type = "button"; remove.className = "secondary"; remove.textContent = "Remove local medication";
+          remove.addEventListener("click", function () {
+            if (!confirm("Remove this local medication and its dose logs and instructions?")) return;
+            const key = "med-" + item.id;
+            saveLocal("medications", getLocal("medications").filter(function (entry) { return entry.id !== item.id; }));
+            ["taken", "plans", "reminders"].forEach(function (name) { saveLocal(name, getLocal(name).filter(function (entry) { return entry.key !== key; })); });
+            renderMedications(items);
+          });
+          row.appendChild(remove);
+        }
+        list.appendChild(row);
       });
     }
+
+    function possibleAllergyMatch(item) {
+      if (!record || !record.allergies) return false;
+      const concept = item.medicationCodeableConcept || {};
+      const codes = (concept.coding || []).filter(function (c) { return c.system && c.code; });
+      const name = medicationName(item).trim().toLowerCase();
+      return record.allergies.some(function (allergy) {
+        const verification = codeText(allergy.verificationStatus).toLowerCase();
+        const status = codeText(allergy.clinicalStatus).toLowerCase();
+        if (["refuted", "entered-in-error"].includes(verification) || ["inactive", "resolved"].includes(status)) return false;
+        const allergyCode = allergy.code || {};
+        const sameCode = (allergyCode.coding || []).some(function (a) {
+          return codes.some(function (c) { return a.system === c.system && a.code === c.code; });
+        });
+        const labels = [allergyCode.text].concat((allergyCode.coding || []).map(function (c) { return c.display; }));
+        return sameCode || (name !== "medication" && labels.some(function (label) {
+          return typeof label === "string" && label.trim().toLowerCase() === name;
+        }));
+      });
+    }
+
+    document.getElementById("manual-med-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      const name = document.getElementById("manual-med-name").value.trim();
+      const dose = document.getElementById("manual-med-dose").value.trim();
+      if (!name || !dose || !record) return;
+      const meds = getLocal("medications");
+      meds.push({ id: "local-" + crypto.randomUUID(), name: name, dose: dose });
+      saveLocal("medications", meds); event.target.reset(); renderMedications(record.medications);
+      showMessage("Medication saved in this browser only.", "success");
+    });
+
+    function medicationPanel(item, items) {
+      const key = "med-" + (item.id || medicationName(item));
+      const panel = document.createElement("details"); panel.className = "dose-panel";
+      const heading = document.createElement("summary"); heading.textContent = "Log dose or save sliding-scale instructions";
+      panel.appendChild(heading);
+      const note = document.createElement("p"); note.className = "small";
+      note.textContent = "Record only the dose taken according to your prescribed plan. CareLoop does not calculate or recommend insulin doses.";
+      panel.appendChild(note);
+      panel.appendChild(reminderControls(key, medicationName(item), items));
+
+      const planForm = document.createElement("form"); planForm.className = "dose-form";
+      const planLabel = document.createElement("label"); planLabel.className = "wide";
+      planLabel.appendChild(document.createTextNode("Local copy of prescriber's sliding-scale instructions (optional)"));
+      const plan = document.createElement("textarea"); plan.rows = 3; plan.maxLength = 1000;
+      plan.value = getLocal("plans").find(function (entry) { return entry.key === key; })?.text || "";
+      plan.placeholder = "Copy the instructions supplied by your PCP or endocrinologist.";
+      planLabel.appendChild(plan); planForm.appendChild(planLabel);
+      const savePlan = document.createElement("button"); savePlan.type = "submit"; savePlan.className = "secondary"; savePlan.textContent = "Save instructions";
+      planForm.appendChild(savePlan);
+      planForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        const plans = getLocal("plans").filter(function (entry) { return entry.key !== key; });
+        if (plan.value.trim()) plans.push({ key: key, text: plan.value.trim() });
+        saveLocal("plans", plans);
+        renderMedications(items);
+        showMessage("Instructions saved in this browser only.", "success");
+      });
+      panel.appendChild(planForm);
+
+      const form = document.createElement("form"); form.className = "dose-form";
+      function field(labelText, input) {
+        const label = document.createElement("label");
+        label.append(document.createTextNode(labelText), input); form.appendChild(label);
+      }
+      const amount = document.createElement("input"); amount.type = "number"; amount.min = "0.000001"; amount.step = "any"; amount.required = true;
+      field("Dose taken", amount);
+      const unit = document.createElement("select"); unit.required = true;
+      ["Choose unit", "units", "mg", "mcg", "mL", "tablets", "puffs", "other"].forEach(function (name, index) {
+        const option = document.createElement("option"); option.value = index ? name : ""; option.textContent = name; unit.appendChild(option);
+      });
+      field("Dose unit", unit);
+      const other = document.createElement("input"); other.type = "text"; other.maxLength = 30; other.placeholder = "Enter unit"; other.hidden = true;
+      field("Other unit", other); other.parentElement.hidden = true;
+      unit.addEventListener("change", function () {
+        other.parentElement.hidden = unit.value !== "other"; other.required = unit.value === "other";
+      });
+      const time = document.createElement("input"); time.type = "datetime-local"; time.required = true;
+      const now = new Date(); time.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      time.max = time.value;
+      field("Date and time taken", time);
+      const submit = document.createElement("button"); submit.type = "submit"; submit.className = "primary"; submit.textContent = "Save dose taken"; form.appendChild(submit);
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        if ((unit.value === "other" && !other.value.trim()) || Number.isNaN(new Date(time.value).getTime())) return;
+        const logs = getLocal("taken");
+        if (logs.some(function (entry) { return entry.key === key && new Date(entry.time).toDateString() === new Date(time.value).toDateString(); }) &&
+            !confirm("A dose of this medication was already logged on that date. Review the dose history before recording another dose. Continue?")) return;
+        logs.unshift({ key: key, name: medicationName(item), amount: amount.value, unit: unit.value === "other" ? other.value.trim() : unit.value, time: new Date(time.value).toISOString() });
+        saveLocal("taken", logs); renderMedications(items);
+        showMessage("Dose saved in this browser only.", "success");
+      });
+      panel.appendChild(form);
+      const history = getLocal("taken").filter(function (entry) { return entry.key === key; }).slice(0, 10);
+      if (history.length) {
+        const list = document.createElement("ol"); list.className = "dose-history";
+        history.forEach(function (entry) {
+          const line = document.createElement("li");
+          line.textContent = (entry.amount ? entry.amount + " " + entry.unit : "Dose not recorded") + " · " + formatDate(entry.time);
+          list.appendChild(line);
+        });
+        panel.appendChild(list);
+      }
+      return panel;
+    }
+
+    function reminderControls(key, name, items) {
+      const section = document.createElement("div");
+      const heading = document.createElement("strong"); heading.textContent = "Daily in-app reminders"; section.appendChild(heading);
+      const explanation = document.createElement("p"); explanation.className = "small";
+      explanation.textContent = "Set times from your prescribed schedule. Reminders appear only while this page is open.";
+      section.appendChild(explanation);
+      const form = document.createElement("form"); form.className = "dose-form";
+      const label = document.createElement("label"); label.appendChild(document.createTextNode("Reminder time"));
+      const time = document.createElement("input"); time.type = "time"; time.required = true; label.appendChild(time); form.appendChild(label);
+      const add = document.createElement("button"); add.type = "submit"; add.className = "secondary"; add.textContent = "Add reminder"; form.appendChild(add);
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        const reminders = getLocal("reminders");
+        if (!time.value || reminders.some(function (r) { return r.key === key && r.time === time.value; })) return;
+        reminders.push({ key: key, name: name, time: time.value, lastDate: "" });
+        saveLocal("reminders", reminders); renderMedications(items);
+        showMessage("Daily reminder saved in this browser.", "success");
+      });
+      section.appendChild(form);
+      getLocal("reminders").filter(function (r) { return r.key === key; }).forEach(function (r) {
+        const line = document.createElement("p"); line.className = "small";
+        line.appendChild(document.createTextNode("Daily at " + r.time + " "));
+        const remove = document.createElement("button"); remove.type = "button"; remove.className = "secondary"; remove.textContent = "Remove";
+        remove.addEventListener("click", function () {
+          saveLocal("reminders", getLocal("reminders").filter(function (entry) { return entry.key !== key || entry.time !== r.time; }));
+          renderMedications(items);
+        });
+        line.appendChild(remove); section.appendChild(line);
+      });
+      return section;
+    }
+
+    function checkReminders() {
+      if (!record || document.getElementById("app").hidden) return;
+      const now = new Date();
+      const pad = function (n) { return String(n).padStart(2, "0"); };
+      const day = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+      const minute = pad(now.getHours()) + ":" + pad(now.getMinutes());
+      const reminders = getLocal("reminders");
+      let changed = false;
+      reminders.forEach(function (r) {
+        if (r.time !== minute || r.lastDate === day) return;
+        r.lastDate = day; changed = true;
+        const row = document.createElement("li");
+        row.appendChild(document.createTextNode(r.name + " — scheduled for " + r.time + ". Check your prescribed plan and dose log. "));
+        const dismiss = document.createElement("button"); dismiss.type = "button"; dismiss.className = "secondary"; dismiss.textContent = "Dismiss";
+        dismiss.addEventListener("click", function () {
+          row.remove();
+          document.getElementById("reminder-alerts").hidden = !document.getElementById("reminder-list").children.length;
+        });
+        row.appendChild(dismiss); document.getElementById("reminder-list").appendChild(row);
+        document.getElementById("reminder-alerts").hidden = false;
+      });
+      if (changed) saveLocal("reminders", reminders);
+    }
+
+    setInterval(function () {
+      if (record && !document.getElementById("app").hidden) {
+        checkReminders(); checkGlucoseAlert();
+      }
+    }, 15000);
 
     document.getElementById("glucose-form").addEventListener("submit", function (event) {
       event.preventDefault();
@@ -301,7 +623,27 @@
     function formatDate(value) { if (!value) return "Time not recorded"; const date = new Date(value); return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat(undefined, { month:"short", day:"numeric", hour:"numeric", minute:"2-digit" }).format(date); }
     function formatName(patient) { const names = patient.name || []; const name = names.find(function (item) { return item.use === "official"; }) || names[0]; if (!name) return "Patient"; if (name.text) return name.text; return ((name.given || []).join(" ") + " " + (name.family || "")).trim() || "Patient"; }
     function medicationName(item) { const concept = item.medicationCodeableConcept; if (concept) return codeText(concept) || "Medication"; return item.medicationReference && item.medicationReference.display || "Medication"; }
-    function dosageText(item) { const instructions = item.dosageInstruction || []; return instructions.map(function (instruction) { if (instruction.text) return instruction.text; const dose = instruction.doseAndRate && instruction.doseAndRate[0] && instruction.doseAndRate[0].doseQuantity; return dose ? dose.value + " " + (dose.unit || "") : ""; }).filter(Boolean).join("; "); }
+    function dosageText(item) {
+      return (item.dosageInstruction || []).map(function (instruction) {
+        const parts = [];
+        if (instruction.text) parts.push(instruction.text);
+        if (instruction.patientInstruction && instruction.patientInstruction !== instruction.text) parts.push("Patient instructions: " + instruction.patientInstruction);
+        (instruction.additionalInstruction || []).forEach(function (extra) {
+          const label = codeText(extra);
+          if (label && !parts.includes(label)) parts.push(label);
+        });
+        const quantities = (instruction.doseAndRate || []).map(function (rate) {
+          const dose = rate.doseQuantity;
+          if (dose && dose.value != null) return dose.value + " " + (dose.unit || dose.code || "");
+          const range = rate.doseRange;
+          if (range && range.low && range.high && range.low.value != null && range.high.value != null)
+            return range.low.value + " " + (range.low.unit || range.low.code || "") + " – " + range.high.value + " " + (range.high.unit || range.high.code || "");
+          return "";
+        }).filter(Boolean);
+        if (quantities.length) parts.push("Recorded dose: " + quantities.join(", "));
+        return parts.join("\n");
+      }).filter(Boolean).join("\n\n");
+    }
     function codeText(codeable) { if (!codeable) return ""; if (codeable.text) return codeable.text; const coding = (codeable.coding || [])[0]; return coding && (coding.display || coding.code) || ""; }
     function resultLine(item) { const name = codeText(item.code) || "Result"; const quantity = item.valueQuantity; if (quantity && quantity.value != null) return name + ": " + quantity.value + " " + (quantity.unit || ""); return name; }
     function fillList(id, items, label, resourceType) { const list = document.getElementById(id); list.textContent = ""; if (!items.length) { const row = document.createElement("li"); row.textContent = record.unavailable.includes(resourceType) ? "This information could not be retrieved." : "No matching records were returned."; list.appendChild(row); return; } items.forEach(function (item) { const row = document.createElement("li"); row.textContent = label(item) || "Unnamed"; list.appendChild(row); }); }
@@ -312,9 +654,19 @@
     async function createHealthLink(data) {
       const status = document.getElementById("share-status");
       if (!data || data.unavailable.length || data.partial.length) throw new Error("The record is incomplete. Sign in again before sharing.");
+      document.getElementById("share-link").hidden = true;
+      document.getElementById("copy-link").hidden = true;
+      document.getElementById("open-link").hidden = true;
+      document.getElementById("qr").style.display = "none";
       status.textContent = "Encrypting the summary…";
 
-      const jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+      let jose;
+      try {
+        jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
+      } catch (error) {
+        throw new Error("The encryption library could not load. Check your internet connection and try again.");
+      }
+      if (!window.crypto || !crypto.subtle) throw new Error("Encryption requires a secure HTTPS page.");
       const bundle = ipsBundle(data);
       const keyBytes = crypto.getRandomValues(new Uint8Array(32));
       const key = base64url(keyBytes);
@@ -325,17 +677,18 @@
       }).encrypt(keyBytes);
 
       status.textContent = "Uploading the encrypted summary to the demo service…";
-      const created = await fetch("https://api.vaxx.link/api/shl", {
+      const created = await shlRequest("https://api.vaxx.link/api/shl", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: "{}"
-      });
+      }, "Create link");
       if (!created.ok) {
         throw new Error("Could not create a health link (" + created.status + ").");
       }
 
       const shl = await created.json();
-      const uploaded = await fetch(
+      if (!shl.id || !shl.managementToken) throw new Error("The hosting service returned an unexpected response.");
+      const uploaded = await shlRequest(
         "https://api.vaxx.link/api/shl/" + encodeURIComponent(shl.id) + "/file",
         {
           method: "POST",
@@ -344,7 +697,7 @@
             authorization: "Bearer " + shl.managementToken
           },
           body: token
-        }
+        }, "Upload summary"
       );
       if (!uploaded.ok) {
         throw new Error("Could not upload the encrypted summary (" + uploaded.status + ").");
@@ -362,8 +715,24 @@
       box.hidden = false;
       box.value = viewer;
       document.getElementById("copy-link").hidden = false;
-      drawQr(viewer);
-      status.textContent = "Link ready. Scan the QR code or use Copy health link.";
+      const open = document.getElementById("open-link");
+      open.href = viewer; open.hidden = false;
+      status.textContent = "Link ready. Open the viewer or copy the link.";
+      try {
+        drawQr(viewer);
+        status.textContent = "Link ready. Open the viewer, scan the QR code, or copy the link.";
+      } catch (error) {
+        document.getElementById("qr").style.display = "none";
+        status.textContent = "Link ready, but the QR code could not load. Open the viewer or copy the link.";
+      }
+    }
+
+    async function shlRequest(url, options, stage) {
+      try {
+        return await fetch(url, options);
+      } catch (error) {
+        throw new Error(stage + " failed. Check your connection or whether the demo hosting service is available.");
+      }
     }
 
     function ipsBundle(data) {
@@ -374,7 +743,7 @@
       const immunizations = data.immunizations.map(entry);
       const results = data.observations.map(entry);
       const author = entry({
-        resourceType: "Device", id: "careloop", type: { text: "CareLoop demo software" }
+        resourceType: "Device", id: "careloop", type: { text: "CareLoop software" }
       });
       const entries = [patientEntry].concat(
         problems, allergies, medications, immunizations, results, [author]
@@ -401,7 +770,9 @@
         section: [
           section("Problems", "11450-4", problems, function (r) { return codeText(r.code); }),
           section("Allergies and intolerances", "48765-2", allergies, function (r) { return codeText(r.code); }),
-          section("Medications", "10160-0", medications, medicationName),
+          section("Medications", "10160-0", medications, function (item) {
+            return medicationName(item) + (dosageText(item) ? " · " + dosageText(item) : "");
+          }),
           section("Immunizations", "11369-6", immunizations, function (r) { return codeText(r.vaccineCode); }),
           section("Results", "30954-2", results, resultLine)
         ]
@@ -496,6 +867,3 @@
   </script>
 </body>
 </html>
-```
-
-  
